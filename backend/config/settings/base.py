@@ -45,7 +45,6 @@ THIRD_PARTY_APPS = [
 # Business packages / modules
 BUSINESS_MODULES = [
     'modules.autenticacion.apps.AutenticacionConfig',
-    'modules.bonita.apps.BonitaConfig',
     'modules.nlp.apps.NlpConfig',
     'modules.logs.apps.LogsConfig',
     'modules.tickets.apps.TicketsConfig',

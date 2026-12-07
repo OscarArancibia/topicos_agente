@@ -1,1 +1,0 @@
-"""Bonita BPM integration package."""

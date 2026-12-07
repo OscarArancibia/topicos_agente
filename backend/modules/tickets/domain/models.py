@@ -63,8 +63,7 @@ class Ticket(models.Model):
     prioridad = models.CharField(max_length=20, choices=TicketPrioridad.choices, null=True, blank=True)
     tiempo_inferencia_ms = models.IntegerField(null=True, blank=True)
 
-    # Orquestación Bonita BPM (UC-BE-06 / UC-BE-07)
-    case_id_bonita = models.CharField(max_length=100, null=True, blank=True)
+    # Seguimiento técnico
     usuario_asignado = models.CharField(max_length=100, null=True, blank=True)
     comentario_tecnico = models.TextField(null=True, blank=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True, null=True)

@@ -17,7 +17,7 @@ El backend usa Django REST Framework y PostgreSQL/Supabase. El frontend usa Reac
 - Reportes de IA por voz o texto, seleccionando Groq o DeepSeek. Reconocimiento y lectura de voz mediante el navegador.
 - Consulta de logs HTTP con búsqueda, filtros, paginación y exportación de la página visible.
 
-La integración Bonita permanece en el código, pero está retirada del menú y no forma parte del recorrido actual. El sistema no descubre ni monitorea automáticamente dispositivos, no inspecciona redes de Packet Tracer ni confirma físicamente la causa de una falla.
+El sistema no descubre ni monitorea automáticamente dispositivos, no inspecciona redes de Packet Tracer ni confirma físicamente la causa de una falla.
 
 ## Estructura
 
@@ -214,7 +214,7 @@ Los endpoints requieren JWT. Enviar `Authorization: Bearer TOKEN` después de in
 | POST | `/api/v1/reports/voice` | Consulta transcrita o escrita; proveedor `groq` o `deepseek` |
 | GET | `/api/v1/logs/` | Logs HTTP, filtros y resumen; acceso de administrador |
 
-Documentación: [informe técnico](docs/informe_tecnico.pdf). El endpoint de estado NLP no comprueba disponibilidad de Supabase ni Bonita. No hay actualizaciones en tiempo real del avance de cada etapa: la secuencia de tarjetas presenta visualmente una respuesta que el backend ya completó.
+Documentación: [informe técnico](docs/informe_tecnico.pdf). El endpoint de estado NLP no comprueba disponibilidad de Supabase. No hay actualizaciones en tiempo real del avance de cada etapa: la secuencia de tarjetas presenta visualmente una respuesta que el backend ya completó.
 
 ## Pruebas
 

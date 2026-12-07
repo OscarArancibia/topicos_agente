@@ -10,7 +10,6 @@ urlpatterns = [
     
     # Business module endpoints
     path('api/v1/auth/', include('modules.autenticacion.api.urls')),
-    path('api/v1/bonita/', include('modules.bonita.api.urls')),
     path('api/v1/nlp/', include('modules.nlp.api.urls')),
     path('api/v1/logs/', include('modules.logs.api.urls')),
     path('api/v1/tickets', include('modules.tickets.api.urls')),
