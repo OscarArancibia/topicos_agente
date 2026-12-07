@@ -1,0 +1,10 @@
+-c ../requirements-lock.txt
+Django==5.1.15
+djangorestframework==3.17.2
+django-cors-headers==4.9.0
+djangorestframework-simplejwt==5.5.1
+python-dotenv==1.2.3
+requests==2.34.2
+psycopg2-binary==2.9.13
+-r ../requirements-nlp.txt
+
