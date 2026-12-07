@@ -2,6 +2,8 @@
 
 Aplicación web para registrar incidentes de red, clasificar sus descripciones con NLP y consultar reportes y auditoría. Proyecto de Tópicos y Programación Avanzada.
 
+El asistente de consultas en lenguaje natural integra agentes con patrones de tool use, ReAct y router sobre la API de Django de tickets, dispositivos y logs.
+
 El backend usa Django REST Framework y PostgreSQL/Supabase. El frontend usa React, TypeScript y Vite. El clasificador utiliza scikit-learn, NLTK y spaCy. Groq y DeepSeek son proveedores alternativos para redactar reportes; no sustituyen los modelos de clasificación entrenados por el grupo.
 
 ## Funcionalidades actuales
