@@ -4,12 +4,19 @@ import { SugerenciasConsulta } from './SugerenciasConsulta';
 import { HiloConversacion } from './HiloConversacion';
 import { FormularioConsulta } from './FormularioConsulta';
 import { PanelLateral } from './PanelLateral';
-import { IconoCandado } from './IconosAgente';
+import { IconoCandado, IconoNuevoChat } from './IconosAgente';
 import '../styles/agente.css';
 
 export function AgenteDashboard() {
   const datos = useAgente();
   const campoRef = useRef<HTMLTextAreaElement>(null);
+
+  const nuevoChat = () => {
+    if (!datos.mensajes.length || datos.cargando) return;
+    if (!window.confirm('¿Empezar un chat nuevo? Se borrará la conversación actual y el resumen de sesión.')) return;
+    datos.nuevoChat();
+    datos.setBorrador('');
+  };
 
   const usarSugerencia = (texto: string) => {
     datos.setBorrador(texto);
@@ -24,7 +31,20 @@ export function AgenteDashboard() {
             <h1 id="agente-titulo">Asistente de consultas</h1>
             <p>Pregunta sobre tickets, equipos y registros en lenguaje natural.</p>
           </div>
-          <span className="agente-insignia"><IconoCandado /> Solo lectura</span>
+          <div className="agente-cabecera-acciones">
+            {datos.mensajes.length > 0 && (
+              <button
+                type="button"
+                className="agente-boton-secundario tc-tokens"
+                onClick={nuevoChat}
+                disabled={datos.cargando}
+                title={datos.cargando ? 'Espera a que termine la consulta en curso' : undefined}
+              >
+                <IconoNuevoChat /> Nuevo chat
+              </button>
+            )}
+            <span className="agente-insignia"><IconoCandado /> Solo lectura</span>
+          </div>
         </header>
 
         <SugerenciasConsulta sugerencias={datos.sugerencias} onElegir={usarSugerencia} />
@@ -37,7 +57,7 @@ export function AgenteDashboard() {
         />
       </section>
 
-      <PanelLateral herramientas={datos.herramientas} resumen={datos.resumen} />
+      <PanelLateral herramientas={datos.herramientas} resumen={datos.resumen} recorrido={datos.recorrido} />
     </div>
   );
 }

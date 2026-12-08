@@ -1,11 +1,14 @@
-import { Herramienta, ResumenSesion } from '../types/agente.types';
+import { Herramienta, RecorridoAtencion, ResumenSesion } from '../types/agente.types';
+import { RecorridoPregunta } from './RecorridoPregunta';
 
 interface Props {
   herramientas: Herramienta[];
   resumen: ResumenSesion;
+  /** Recorrido de la última respuesta (con el id del mensaje: una respuesta nueva lo reemplaza). */
+  recorrido: (RecorridoAtencion & { id: string }) | null;
 }
 
-export function PanelLateral({ herramientas, resumen }: Props) {
+export function PanelLateral({ herramientas, resumen, recorrido }: Props) {
   return (
     <aside className="agente-lateral" aria-label="Contexto del asistente">
       <section className="agente-panel">
@@ -20,6 +23,8 @@ export function PanelLateral({ herramientas, resumen }: Props) {
           ))}
         </ul>
       </section>
+
+      {recorrido && <RecorridoPregunta key={recorrido.id} recorrido={recorrido} />}
 
       <section className="agente-panel agente-resumen">
         <h2>Resumen de sesión</h2>

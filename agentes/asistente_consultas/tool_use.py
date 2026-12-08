@@ -107,6 +107,42 @@ def _opcion(valor: Any, nombre: str, validos: list[str]) -> str | None:
 
 
 # ---------------------------------------------------------------------- #
+# Resúmenes para la traza: los escribe el código a partir del resultado real
+# ---------------------------------------------------------------------- #
+def _cantidad(numero: int, singular: str, plural: str) -> str:
+    return f"{numero} {singular if numero == 1 else plural}"
+
+
+def resumir_conteo(valor: dict) -> str:
+    return _cantidad(valor["cantidad"], "ticket", "tickets")
+
+
+def resumir_dispositivos(valor: list[dict]) -> str:
+    if not valor:
+        return "0 dispositivos"
+    return _cantidad(len(valor), "dispositivo", "dispositivos") + ": " + ", ".join(str(d.get("nombre", "")) for d in valor)
+
+
+def resumir_tickets(valor: list[dict] | str) -> str:
+    if isinstance(valor, str) or not valor:
+        return "0 tickets"
+    return _cantidad(len(valor), "ticket", "tickets") + ": " + "; ".join(f"#{t.get('id')} {t.get('titulo', '')}" for t in valor)
+
+
+def resumir_logs(valor: list[dict]) -> str:
+    """Solo la cantidad: ni usuarios, ni IP, ni mensajes de auditoría."""
+    return _cantidad(len(valor), "registro", "registros")
+
+
+def resumir_procedimiento(valor: dict) -> str:
+    return str(valor.get("seccion") or valor.get("categoria", ""))
+
+
+def resumir_clasificacion(valor: dict) -> str:
+    return f"{valor.get('categoria')} ({float(valor.get('probabilidad', 0)):.2f})"
+
+
+# ---------------------------------------------------------------------- #
 # Contratos: lo que lee el modelo
 # ---------------------------------------------------------------------- #
 def crear_registro(
@@ -122,57 +158,65 @@ def crear_registro(
     el modelo no la ve y, si la pide igual, el registro responde con un error controlado.
     """
 
-    def contar_tickets(
+    # Cada herramienta: `validar_*` convierte los argumentos del modelo (texto) en tipos reales,
+    # la función consulta el repositorio y `resumir_*` escribe el resumen corto de la traza.
+    def validar_contar_tickets(
         estado: Any = None, ubicacion: Any = None, desde: Any = None, hasta: Any = None
     ) -> dict:
-        """Adapta los argumentos y cuenta tickets en el repositorio."""
-        filtros = {
+        return {
             "estado": _opcion(estado, "estado", ESTADOS),
             "ubicacion": _texto(ubicacion),
             "desde": _fecha(desde, "desde"),
             "hasta": _fecha(hasta, "hasta"),
         }
+
+    def contar_tickets(**filtros: Any) -> dict:
+        """Cuenta tickets en el repositorio con los filtros ya validados."""
         cantidad = repositorio.contar_tickets(**filtros)
         return {"cantidad": cantidad, "filtros": {k: v for k, v in filtros.items() if v is not None}}
 
-    def listar_dispositivos(ubicacion: Any = None, tipo: Any = None, limite: Any = None) -> list[dict]:
-        """Adapta los argumentos y lista dispositivos del repositorio."""
-        return repositorio.listar_dispositivos(
-            ubicacion=_texto(ubicacion),
-            tipo=_texto(tipo),
-            limite=_entero(limite, "limite", 20),
-        )
+    def validar_listar_dispositivos(ubicacion: Any = None, tipo: Any = None, limite: Any = None) -> dict:
+        return {"ubicacion": _texto(ubicacion), "tipo": _texto(tipo), "limite": _entero(limite, "limite", 20)}
 
-    def tickets_de_dispositivo(nombre_dispositivo: Any = None, limite: Any = None) -> list[dict] | str:
-        """Adapta los argumentos y busca los tickets de un dispositivo."""
+    def listar_dispositivos(**argumentos: Any) -> list[dict]:
+        """Lista dispositivos del repositorio."""
+        return repositorio.listar_dispositivos(**argumentos)
+
+    def validar_tickets_de_dispositivo(nombre_dispositivo: Any = None, limite: Any = None) -> dict:
         nombre = _texto(nombre_dispositivo)
         if nombre is None:
             raise ErrorArgumento("Falta 'nombre_dispositivo', por ejemplo 'SW-CORE-01'.")
-        tickets = repositorio.tickets_de_dispositivo(nombre, limite=_entero(limite, "limite", 10))
-        return tickets or f"No hay tickets para el dispositivo '{nombre}' (o el dispositivo no existe)."
+        return {"nombre_dispositivo": nombre, "limite": _entero(limite, "limite", 10)}
 
-    def consultar_logs(
-        ruta: Any = None,
-        severidad: Any = None,
-        desde: Any = None,
-        hasta: Any = None,
-        limite: Any = None,
-    ) -> list[dict]:
-        """Adapta los argumentos y consulta los logs de auditoría."""
-        return repositorio.consultar_logs(
-            ruta=_texto(ruta),
-            severidad=_opcion(severidad, "severidad", SEVERIDADES),
-            desde=_fecha_hora(desde, "desde"),
-            hasta=_fecha_hora(hasta, "hasta"),
-            limite=_entero(limite, "limite", 50),
-        )
+    def tickets_de_dispositivo(nombre_dispositivo: str, limite: int) -> list[dict] | str:
+        """Busca los tickets de un dispositivo."""
+        tickets = repositorio.tickets_de_dispositivo(nombre_dispositivo, limite=limite)
+        return tickets or f"No hay tickets para el dispositivo '{nombre_dispositivo}' (o el dispositivo no existe)."
 
-    def procedimiento_recomendado(categoria: Any = None) -> dict:
-        """Busca el procedimiento documentado de una categoría."""
+    def validar_consultar_logs(
+        ruta: Any = None, severidad: Any = None, desde: Any = None, hasta: Any = None, limite: Any = None
+    ) -> dict:
+        return {
+            "ruta": _texto(ruta),
+            "severidad": _opcion(severidad, "severidad", SEVERIDADES),
+            "desde": _fecha_hora(desde, "desde"),
+            "hasta": _fecha_hora(hasta, "hasta"),
+            "limite": _entero(limite, "limite", 50),
+        }
+
+    def consultar_logs(**argumentos: Any) -> list[dict]:
+        """Consulta los logs de auditoría."""
+        return repositorio.consultar_logs(**argumentos)
+
+    def validar_procedimiento(categoria: Any = None) -> dict:
         valor = _opcion(categoria, "categoria", CATEGORIAS)
         if valor is None:
             raise ErrorArgumento(f"Falta 'categoria'. Valores válidos: {', '.join(CATEGORIAS)}.")
-        return {"categoria": valor, **procedimiento_de(valor)}
+        return {"categoria": valor}
+
+    def procedimiento_recomendado(categoria: str) -> dict:
+        """Busca el procedimiento documentado de una categoría."""
+        return {"categoria": categoria, **procedimiento_de(categoria)}
 
     texto_limite = {
         "type": "integer",
@@ -188,6 +232,8 @@ def crear_registro(
                     "opcionales; sin filtros cuenta todos. Devuelve la cantidad y los filtros usados."
                 ),
                 funcion=contar_tickets,
+                validar=validar_contar_tickets,
+                resumir=resumir_conteo,
                 parametros={
                     "estado": {
                         "type": "string",
@@ -217,6 +263,8 @@ def crear_registro(
                     "en Arequipa?») o para encontrar el nombre exacto de un equipo."
                 ),
                 funcion=listar_dispositivos,
+                validar=validar_listar_dispositivos,
+                resumir=resumir_dispositivos,
                 parametros={
                     "ubicacion": {
                         "type": "string",
@@ -239,6 +287,8 @@ def crear_registro(
                     "el nombre exacto, búscalo antes con listar_dispositivos."
                 ),
                 funcion=tickets_de_dispositivo,
+                validar=validar_tickets_de_dispositivo,
+                resumir=resumir_tickets,
                 parametros={
                     "nombre_dispositivo": {
                         "type": "string",
@@ -257,6 +307,8 @@ def crear_registro(
                     "ruta («¿qué errores hubo ayer en /api/v1/tickets?»)."
                 ),
                 funcion=consultar_logs,
+                validar=validar_consultar_logs,
+                resumir=resumir_logs,
                 parametros={
                     "ruta": {
                         "type": "string",
@@ -287,6 +339,8 @@ def crear_registro(
                     "Úsala después de clasificar una incidencia para recomendar qué hacer."
                 ),
                 funcion=procedimiento_recomendado,
+                validar=validar_procedimiento,
+                resumir=resumir_procedimiento,
                 parametros={
                     "categoria": {
                         "type": "string",
@@ -302,9 +356,12 @@ def crear_registro(
         herramientas = [h for h in herramientas if h.nombre != "consultar_logs"]
 
     if clasificador is not None:
-        def clasificar_incidencia(texto: Any = None) -> dict:
-            """Valida el texto y lo clasifica con el modelo del primer parcial."""
-            return clasificador.clasificar_incidencia(validar_texto_incidencia(texto))
+        def validar_clasificacion(texto: Any = None) -> dict:
+            return {"texto": validar_texto_incidencia(texto)}
+
+        def clasificar_incidencia(texto: str) -> dict:
+            """Clasifica el texto (ya validado) con el modelo del primer parcial."""
+            return clasificador.clasificar_incidencia(texto)
 
         herramientas.append(
             Herramienta(
@@ -315,6 +372,8 @@ def crear_registro(
                     "su probabilidad y la relevancia del texto (si el modelo reconoce términos de redes)."
                 ),
                 funcion=clasificar_incidencia,
+                validar=validar_clasificacion,
+                resumir=resumir_clasificacion,
                 parametros={
                     "texto": {
                         "type": "string",

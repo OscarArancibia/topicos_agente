@@ -1,5 +1,14 @@
 import { seccionesDesdeMarkdown } from './markdown';
-import { Atencion, Herramienta, HerramientaId, MensajeAgente, MetaAtencion } from '../types/agente.types';
+import {
+  Atencion,
+  Herramienta,
+  HerramientaId,
+  MensajeAgente,
+  MetaAtencion,
+  PasoTraza,
+  RecorridoAtencion,
+  ResultadoConsulta,
+} from '../types/agente.types';
 
 export const SUGERENCIAS: string[] = [
   'El laboratorio se quedó sin internet',
@@ -37,6 +46,32 @@ export const herramientasDisponibles = (nombres: string[]): Herramienta[] => {
 export const temaAclaracion = (opcion: string): string => opcion.trim().toLowerCase();
 
 /**
+ * Recorrido de una respuesta. Todo sale de `ruta` y `traza` del backend (registro de ejecución);
+ * si no vino traza, el router se arma con el tipo y la confianza que devolvió la API.
+ */
+export const recorridoDesde = (pregunta: string, resultado: ResultadoConsulta): RecorridoAtencion => {
+  const { atencion, meta, ruta, traza } = resultado;
+  const pasoRouter = traza?.find(p => p.tipo === 'router');
+  const router = pasoRouter
+    ? { tema: pasoRouter.tema ?? atencion.tipo, confianza: pasoRouter.confianza ?? null,
+        motivo: pasoRouter.motivo, umbral: pasoRouter.umbral ?? null, elegido: !!pasoRouter.elegido_por_usuario }
+    : { tema: atencion.tipo, confianza: meta.confianza };
+  const pasos: PasoTraza[] | null = traza ? traza.filter(p => p.tipo !== 'router') : null;
+  const esAclaracion = ruta === 'aclaracion' || atencion.ruta === 'aclaracion';
+  return {
+    pregunta,
+    ruta,
+    router,
+    pasos,
+    cierre: esAclaracion ? null : {
+      completa: atencion.completa,
+      llamadas: atencion.llamadas,
+      llamadas_omitidas: atencion.llamadas_omitidas ?? 0,
+    },
+  };
+};
+
+/**
  * Traduce la `Atencion` del backend al mensaje que ya sabe pintar el hilo.
  * `preguntaOriginal` es la pregunta que se envió; si el agente pide aclaración, queda guardada
  * en el mensaje para reenviarla con el tema elegido.
@@ -46,9 +81,14 @@ export const mensajeDesdeAtencion = (
   atencion: Atencion,
   meta: MetaAtencion,
   preguntaOriginal?: string,
+  recorrido: RecorridoAtencion | null = null,
+  temaEnviado?: string,
 ): MensajeAgente => {
   if (atencion.aclaracion) {
-    const conOpciones = atencion.ruta === 'aclaracion';
+    // Solo la aclaración del router ofrece temas. Si el usuario ya eligió uno, la aclaración es
+    // específica de ese tema: sin botones, y el tema queda fijado para la próxima pregunta.
+    const conOpciones = atencion.ruta === 'aclaracion' && !temaEnviado;
+    const temaFijado = !conOpciones && temaEnviado ? temaEnviado : undefined;
     return {
       id,
       rol: 'agente',
@@ -56,7 +96,9 @@ export const mensajeDesdeAtencion = (
       texto: atencion.respuesta.replace(/\*\*(.+?)\*\*/g, '$1'),
       // El enrutador ofrece temas; el especialista en incidencias pide un dato concreto (sin opciones).
       opciones: conOpciones ? OPCIONES_ACLARACION : [],
-      preguntaOriginal: conOpciones ? preguntaOriginal : undefined,
+      preguntaOriginal: conOpciones || temaFijado ? preguntaOriginal : undefined,
+      temaFijado,
+      recorrido,
     };
   }
   return {
@@ -75,6 +117,7 @@ export const mensajeDesdeAtencion = (
     ruta: atencion.ruta,
     clasificacion: atencion.clasificacion,
     ejecucionId: meta.ejecucion_id,
+    recorrido,
     registro: atencion.registro,
   };
 };

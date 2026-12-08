@@ -16,10 +16,17 @@ from modules.autenticacion.domain.models import AuditLog as AuditoriaNegocio, Us
 from modules.logs.models import AuditLog
 from modules.tickets.domain.models import Dispositivo, Ticket, Usuario
 
-from agentes.asistente_consultas.agente import INDICACION_ACLARAR, RESPUESTA_SERVICIO_NO_DISPONIBLE, Decision
+from agentes.asistente_consultas.agente import (
+    INDICACION_ACLARAR,
+    PREGUNTAS_TEMA,
+    RESPUESTA_SERVICIO_NO_DISPONIBLE,
+    Decision,
+)
 from agentes.asistente_consultas.router import Ruta
 from agentes.comun.cliente import RespuestaRechazada
-from agentes.comun.pruebas import ClienteGuion, respuesta_herramienta, respuesta_texto
+import json
+
+from agentes.comun.pruebas import ClienteGuion, respuesta_herramienta, respuesta_herramientas, respuesta_texto
 
 URL = '/api/v1/asistente/consultar/'
 CREAR_CLIENTE = 'modules.asistente.api.views.crear_cliente'
@@ -339,8 +346,8 @@ class PruebasAclaracion(BaseAsistente):
                          'Pregunta original: tengo un problema. Tema elegido por el usuario: tickets.')
 
     def test_aclaracion_valida_llega_combinada_al_agente(self):
+        # Sin Ruta en el guion: con el tema elegido no se llama al enrutador.
         cliente_llm = ClienteGuion([
-            Ruta(tipo='tickets', confianza=0.9, motivo='tema elegido: tickets'),
             respuesta_herramienta('contar_tickets', {'estado': 'PENDIENTE_DIAGNOSTICO'}),
             respuesta_texto('Hay **1 ticket pendiente**.'),
         ])
@@ -350,9 +357,8 @@ class PruebasAclaracion(BaseAsistente):
 
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
         esperado = 'Pregunta original: tengo un problema. Tema elegido por el usuario: tickets.'
-        self.assertIn(esperado, self.texto_recibido_por_el_enrutador(cliente_llm))
-        # El agente ReAct también recibe el texto combinado como pregunta.
-        self.assertEqual(cliente_llm.llamadas[1]['mensajes'][0].parts[0].text, esperado)
+        # El agente ReAct recibe el texto combinado como pregunta.
+        self.assertEqual(cliente_llm.llamadas[0]['mensajes'][0].parts[0].text, esperado)
         self.assertEqual(respuesta.json()['data']['pregunta'], esperado)
         ejecucion = EjecucionAgente.objects.get(pk=respuesta.json()['meta']['ejecucion_id'])
         self.assertEqual(ejecucion.pregunta, esperado)
@@ -386,3 +392,252 @@ class PruebasAclaracion(BaseAsistente):
             respuesta = self.cliente.post(URL, {'pregunta': 'tengo un problema', 'aclaracion': aclaracion},
                                           format='json')
         return respuesta, crear
+
+
+class PruebasTraza(BaseAsistente):
+    """Traza y ruta salen del registro de ejecución (eventos del código), nunca del texto del modelo."""
+
+    def setUp(self):
+        super().setUp()
+        AuditLog.objects.create(method='GET', path='/api/v1/tickets', status_code=500, severity='ERROR',
+                                user_identifier='usuario-secreto', ip_address='10.9.8.7',
+                                message='mensaje-de-auditoria-secreto')
+        admin = get_user_model().objects.create_user(username='jefa-traza', password='clave-de-prueba')
+        UserProfile.objects.create(user=admin, role='ADMIN')
+        self.cliente_admin = APIClient()
+        self.cliente_admin.force_authenticate(admin)
+
+    def consultar_como(self, cliente_api, cliente_llm, pregunta='Consulta de prueba'):
+        with mock.patch(CREAR_CLIENTE, return_value=cliente_llm):
+            respuesta = cliente_api.post(URL, {'pregunta': pregunta}, format='json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        return respuesta.json()
+
+    @staticmethod
+    def resumen_de(traza):
+        return [(p['numero'], p['tipo'], p['herramienta'], p['estado']) for p in traza]
+
+    # ---- Ruta calculada a partir de la ejecución ----
+    def test_una_herramienta_es_tool_use(self):
+        cliente_llm = ClienteGuion([
+            Ruta(tipo='tickets', confianza=0.87, motivo='conteo de tickets'),
+            respuesta_herramienta('contar_tickets', {'estado': 'pendiente_diagnostico', 'ubicacion': ' piso 2 '}),
+            # El texto final miente sobre la confianza: la traza no debe leerlo.
+            respuesta_texto('Confianza del router: 0.10. Hay 1 ticket pendiente.'),
+        ])
+        cuerpo = self.consultar_como(self.cliente, cliente_llm)
+
+        self.assertEqual(cuerpo['ruta'], 'tool_use')
+        traza = cuerpo['traza']
+        self.assertEqual(self.resumen_de(traza), [(1, 'router', None, 'ok'), (2, 'herramienta', 'contar_tickets', 'ok')])
+        router, herramienta = traza
+        self.assertEqual((router['tema'], router['confianza'], router['motivo'], router['umbral']),
+                         ('tickets', 0.87, 'conteo de tickets', 0.6))
+        # Argumentos ya validados (normalizados) y resumen escrito por el código.
+        self.assertEqual(herramienta['argumentos'], {'estado': 'PENDIENTE_DIAGNOSTICO', 'ubicacion': 'piso 2'})
+        self.assertEqual(herramienta['resumen'], '1 ticket')
+        ejecucion = EjecucionAgente.objects.get(pk=cuerpo['meta']['ejecucion_id'])
+        self.assertEqual(len([e for e in ejecucion.eventos if e['evento'] == 'paso_herramienta']), 1)
+
+    def test_dos_herramientas_es_react(self):
+        cliente_llm = ClienteGuion([
+            Ruta(tipo='equipos', confianza=0.9, motivo='historial'),
+            respuesta_herramienta('listar_dispositivos', {'ubicacion': 'piso 2'}),
+            respuesta_herramienta('tickets_de_dispositivo', {'nombre_dispositivo': 'Router Piso 2'}),
+            respuesta_texto('Listo.'),
+        ])
+        cuerpo = self.consultar_como(self.cliente, cliente_llm)
+        self.assertEqual(cuerpo['ruta'], 'react')
+        self.assertEqual(self.resumen_de(cuerpo['traza']),
+                         [(1, 'router', None, 'ok'), (2, 'herramienta', 'listar_dispositivos', 'ok'),
+                          (3, 'herramienta', 'tickets_de_dispositivo', 'ok')])
+        self.assertEqual([p['turno'] for p in cuerpo['traza'][1:]], [1, 2])
+        self.assertTrue(cuerpo['traza'][2]['resumen'].startswith('2 tickets: #'))
+
+    def test_confianza_baja_es_aclaracion_y_solo_router(self):
+        cliente_llm = ClienteGuion([Ruta(tipo='general', confianza=0.3, motivo='sin tema claro')])
+        cuerpo = self.consultar_como(self.cliente, cliente_llm, 'tengo un problema')
+        self.assertEqual(cuerpo['ruta'], 'aclaracion')
+        self.assertEqual(self.resumen_de(cuerpo['traza']), [(1, 'router', None, 'ok')])
+        self.assertEqual(cuerpo['traza'][0]['confianza'], 0.3)
+
+    def test_sin_herramientas(self):
+        for guion in (
+            [Ruta(tipo='general', confianza=0.95, motivo='saludo')],  # respuesta fija del asistente
+            [Ruta(tipo='tickets', confianza=0.9, motivo='tickets'), respuesta_texto('No necesito datos.')],
+        ):
+            cuerpo = self.consultar_como(self.cliente, ClienteGuion(guion))
+            self.assertEqual(cuerpo['ruta'], 'sin_herramientas')
+            self.assertEqual([p['tipo'] for p in cuerpo['traza']], ['router'])
+
+    def test_llamada_extra_al_limite_aparece_omitida(self):
+        llamadas = [('contar_tickets', {}, 'c1'), ('listar_dispositivos', {}, 'c2'),
+                    ('contar_tickets', {'estado': 'RESUELTO'}, 'c3'),
+                    ('listar_dispositivos', {'tipo': 'router'}, 'c4')]
+        cliente_llm = ClienteGuion([Ruta(tipo='tickets', confianza=0.9, motivo='resumen'),
+                                    respuesta_herramientas(llamadas), respuesta_texto('Listo.')])
+        cuerpo = self.consultar_como(self.cliente, cliente_llm)
+
+        self.assertEqual(cuerpo['ruta'], 'react')
+        self.assertEqual([(p['tipo'], p['estado']) for p in cuerpo['traza']],
+                         [('router', 'ok'), ('herramienta', 'ok'), ('herramienta', 'ok'), ('herramienta', 'ok'),
+                          ('omitida', 'omitida')])
+        omitida = cuerpo['traza'][-1]
+        self.assertEqual((omitida['herramienta'], omitida['resumen']), ('listar_dispositivos', None))
+        self.assertEqual(omitida['argumentos'], {'tipo': 'router', 'limite': 20})
+        self.assertEqual(cuerpo['data']['llamadas_omitidas'], 1)
+
+    # ---- Control de rol ----
+    def test_no_admin_que_pide_logs_no_ve_consultar_logs(self):
+        def guion():
+            return ClienteGuion([
+                Ruta(tipo='accesos', confianza=0.9, motivo='errores'),
+                respuesta_herramientas([('consultar_logs', {'ruta': '/api/v1/tickets'}, 'c1'),
+                                        ('contar_tickets', {}, 'c2')]),
+                respuesta_texto('Listo.'),
+            ])
+
+        cuerpo = self.consultar_como(self.cliente, guion())
+        self.assertEqual([p['herramienta'] for p in cuerpo['traza'][1:]], ['contar_tickets'])
+        self.assertEqual(cuerpo['ruta'], 'tool_use')  # se calcula sobre la traza ya filtrada
+        self.assertEqual(cuerpo['meta']['herramientas'], ['contar_tickets'])
+        texto = json.dumps(cuerpo['traza'])
+        for prohibido in ['consultar_logs', '/api/v1/tickets', 'usuario-secreto', '10.9.8.7',
+                          'mensaje-de-auditoria-secreto']:
+            self.assertNotIn(prohibido, texto)
+
+        # El ADMIN sí la ve, con un resumen que solo cuenta registros.
+        cuerpo = self.consultar_como(self.cliente_admin, guion())
+        logs = next(p for p in cuerpo['traza'] if p['herramienta'] == 'consultar_logs')
+        self.assertEqual((logs['estado'], logs['resumen']), ('ok', '1 registro'))
+        self.assertEqual(logs['argumentos'], {'ruta': '/api/v1/tickets', 'limite': 50})
+        self.assertEqual(cuerpo['ruta'], 'react')
+        for secreto in ['usuario-secreto', '10.9.8.7', 'mensaje-de-auditoria-secreto']:
+            self.assertNotIn(secreto, json.dumps(cuerpo['traza']))
+
+    # ---- Resumen y clasificador ----
+    def test_resumen_se_corta_a_200_caracteres(self):
+        for i in range(20):
+            Dispositivo.objects.create(nombre=f'Equipo con un nombre bastante largo {i:02d}', tipo='Switch',
+                                       ubicacion='Piso 2')
+        cliente_llm = ClienteGuion([Ruta(tipo='equipos', confianza=0.9, motivo='inventario'),
+                                    respuesta_herramienta('listar_dispositivos', {'limite': 20}),
+                                    respuesta_texto('Listo.')])
+        resumen = self.consultar_como(self.cliente, cliente_llm)['traza'][1]['resumen']
+        self.assertEqual(len(resumen), 200)
+        self.assertTrue(resumen.startswith('20 dispositivos: '))
+        self.assertTrue(resumen.endswith('…'))
+
+    def test_incidencia_registra_el_clasificador_tras_el_router(self):
+        cliente_llm = ClienteGuion([
+            Ruta(tipo='incidencia', confianza=0.9, motivo='falla de red'),
+            Decision(accion='pedir_informacion', motivo='falta detalle', pregunta_al_usuario='¿Desde cuándo?'),
+        ])
+        cuerpo = self.consultar_como(self.cliente, cliente_llm, 'Los equipos no obtienen direccion IP del DHCP')
+        paso = cuerpo['traza'][1]
+        self.assertEqual((paso['numero'], paso['tipo'], paso['turno'], paso['herramienta'], paso['estado']),
+                         (2, 'herramienta', 0, 'clasificar_incidencia', 'ok'))
+        self.assertRegex(paso['resumen'], r'^[A-Z_]+ \(0\.\d\d\)$')
+        self.assertEqual(cuerpo['ruta'], 'tool_use')
+
+
+class PruebasAclaracionTema(BaseAsistente):
+    """El tema elegido manda: el router no se vuelve a llamar y nunca se repite la aclaración de tema."""
+
+    PREGUNTA_VAGA = 'algo anda mal en la oficina'
+
+    def consultar_tema(self, cuerpo, cliente_llm, clasificacion=None):
+        clasificador = mock.Mock()
+        clasificador.clasificar_incidencia.return_value = clasificacion or {
+            'categoria': 'FUNCIONAMIENTO_NORMAL', 'probabilidad': 0.31, 'tiempo_inferencia_ms': 3,
+            'relevancia': {'nivel': 'sin_relacion', 'terminos_reconocidos': 0, 'mensaje': None}}
+        with mock.patch(CREAR_CLIENTE, return_value=cliente_llm), \
+                mock.patch('modules.asistente.api.views.crear_clasificador', return_value=clasificador):
+            respuesta = self.cliente.post(URL, cuerpo, format='json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        return respuesta.json(), clasificador
+
+    @staticmethod
+    def llamo_al_router(cliente_llm):
+        return any(ll.get('esquema') is Ruta for ll in cliente_llm.llamadas)
+
+    def test_pregunta_vaga_y_tema_incidencia_pide_el_sintoma(self):
+        cliente_llm = ClienteGuion([])  # ni router ni decisión: la pregunta de síntoma la arma el código
+        cuerpo, clasificador = self.consultar_tema(
+            {'pregunta': self.PREGUNTA_VAGA, 'aclaracion': 'Incidencia'}, cliente_llm)
+
+        datos = cuerpo['data']
+        self.assertEqual(datos['respuesta'], PREGUNTAS_TEMA['incidencia'])
+        self.assertNotEqual(datos['respuesta'], INDICACION_ACLARAR)
+        self.assertEqual((datos['ruta'], datos['aclaracion'], datos['tipo'], datos['confianza']),
+                         ('aclaracion_tema', True, 'incidencia', 1.0))
+        self.assertEqual(cliente_llm.llamadas, [])
+        # Se clasifica la pregunta original, no el texto de la aclaración.
+        clasificador.clasificar_incidencia.assert_called_once_with(self.PREGUNTA_VAGA)
+        router = cuerpo['traza'][0]
+        self.assertTrue(router['elegido_por_usuario'])
+        self.assertEqual((router['confianza'], router['motivo']), (1.0, 'elegido por el usuario'))
+        self.assertIn('elegido por el usuario', router['resumen'])
+
+    def test_pregunta_vaga_y_tema_tickets_da_panorama_sin_repetir_la_aclaracion(self):
+        cliente_llm = ClienteGuion([
+            respuesta_herramientas([('contar_tickets', {}, 'c1'),
+                                    ('contar_tickets', {'estado': 'PENDIENTE_DIAGNOSTICO'}, 'c2'),
+                                    ('contar_tickets', {'estado': 'RESUELTO'}, 'c3')]),
+            respuesta_texto('## Respuesta\nHay **2 tickets**: 1 pendiente y 1 resuelto.'),
+        ])
+        cuerpo, _ = self.consultar_tema({'pregunta': self.PREGUNTA_VAGA, 'aclaracion': 'tickets'}, cliente_llm)
+
+        datos = cuerpo['data']
+        self.assertFalse(self.llamo_al_router(cliente_llm))
+        self.assertEqual(len(cliente_llm.llamadas), 2)  # solo los dos turnos ReAct
+        self.assertFalse(datos['aclaracion'])
+        self.assertNotIn('Incidencia', datos['respuesta'])
+        self.assertEqual(cuerpo['ruta'], 'react')
+        self.assertEqual([p['resumen'] for p in cuerpo['traza'][1:]], ['2 tickets', '1 ticket', '1 ticket'])
+        # El agente recibió la indicación de dar un panorama general del tema.
+        self.assertIn('desglose por estado', cliente_llm.llamadas[0]['sistema'])
+
+    def test_tema_tickets_sin_panorama_hace_la_pregunta_especifica(self):
+        cliente_llm = ClienteGuion([respuesta_texto(PREGUNTAS_TEMA['tickets'])])
+        cuerpo, _ = self.consultar_tema({'pregunta': self.PREGUNTA_VAGA, 'aclaracion': 'tickets'}, cliente_llm)
+        datos = cuerpo['data']
+        self.assertEqual((datos['ruta'], datos['aclaracion'], datos['respuesta']),
+                         ('aclaracion_tema', True, PREGUNTAS_TEMA['tickets']))
+        self.assertNotEqual(datos['respuesta'], INDICACION_ACLARAR)
+
+    def test_respuesta_a_la_pregunta_especifica_mantiene_el_tema(self):
+        cliente_llm = ClienteGuion([
+            Decision(accion='responder', motivo='síntoma claro', pregunta_al_usuario=''),
+            respuesta_texto('## Respuesta\nSigue el procedimiento PR-03.'),
+        ])
+        clasificacion = {'categoria': 'FALLO_DHCP', 'probabilidad': 0.71, 'tiempo_inferencia_ms': 3,
+                         'relevancia': {'nivel': 'adecuada', 'terminos_reconocidos': 3, 'mensaje': None}}
+        cuerpo, clasificador = self.consultar_tema(
+            {'pregunta': 'no obtienen IP en el piso 3', 'aclaracion': 'incidencia',
+             'pregunta_original': self.PREGUNTA_VAGA}, cliente_llm, clasificacion)
+
+        datos = cuerpo['data']
+        self.assertFalse(self.llamo_al_router(cliente_llm))
+        self.assertEqual((datos['ruta'], datos['aclaracion'], datos['tipo']), ('incidencia', False, 'incidencia'))
+        self.assertIn('PR-03', datos['respuesta'])
+        clasificador.clasificar_incidencia.assert_called_once_with(f'{self.PREGUNTA_VAGA}. no obtienen IP en el piso 3')
+        self.assertEqual(datos['pregunta'], 'Pregunta original: algo anda mal en la oficina. Tema elegido por el '
+                                            'usuario: incidencia. Detalle del usuario: no obtienen IP en el piso 3.')
+
+    def test_seguimiento_sin_sintoma_no_repite_la_pregunta_de_tema(self):
+        # Tras responder a la pregunta específica ya no se vuelve a hacer: decide el modelo con el clasificador.
+        cliente_llm = ClienteGuion([
+            Decision(accion='pedir_informacion', motivo='sin síntoma', pregunta_al_usuario='¿Desde cuándo pasa?'),
+        ])
+        cuerpo, _ = self.consultar_tema(
+            {'pregunta': 'no sé', 'aclaracion': 'incidencia', 'pregunta_original': self.PREGUNTA_VAGA}, cliente_llm)
+        self.assertEqual(cuerpo['data']['respuesta'], '¿Desde cuándo pasa?')
+        self.assertNotIn(cuerpo['data']['respuesta'], [PREGUNTAS_TEMA['incidencia'], INDICACION_ACLARAR])
+
+    def test_pregunta_original_sin_tema_es_invalida(self):
+        with mock.patch(CREAR_CLIENTE) as crear:
+            respuesta = self.cliente.post(URL, {'pregunta': 'x', 'pregunta_original': 'y'}, format='json')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(respuesta.json()['error']['code'], 'ACLARACION_INVALIDA')
+        crear.assert_not_called()

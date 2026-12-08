@@ -26,8 +26,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from agentes.asistente_consultas.react import SISTEMA as SISTEMA_CONSULTAS, AgenteReAct
-from agentes.asistente_consultas.router import Enrutador
-from agentes.asistente_consultas.tool_use import ErrorArgumento, crear_registro, validar_texto_incidencia
+from agentes.asistente_consultas.router import Enrutador, Ruta
+from agentes.asistente_consultas.tool_use import (
+    ErrorArgumento,
+    crear_registro,
+    resumir_clasificacion,
+    validar_texto_incidencia,
+)
+from agentes.comun.herramientas import recortar
 from agentes.comun.repositorio import ClasificadorIncidencias, RepositorioIncidentes, ServicioNoDisponible
 from agentes.comun.traza import Traza
 
@@ -99,6 +105,33 @@ Este usuario no tiene permiso para consultar los registros de auditoría (no hay
 ello). Si los pide, explica que esa consulta está reservada a administradores y no inventes datos."""
 
 
+# Pregunta específica de cada tema: se usa cuando el usuario ya eligió el tema pero faltan datos.
+# Nunca se repite la aclaración de tema (Incidencia / Tickets / Equipos / Accesos).
+PREGUNTAS_TEMA = {
+    "incidencia": "¿Qué síntoma ves? Por ejemplo: sin internet, lentitud, no conecta el WiFi. ¿En qué lugar o equipo?",
+    "tickets": "¿Buscas tickets por estado, por equipo o por fecha?",
+    "equipos": "¿De qué ubicación o tipo de equipo?",
+    "accesos": "¿De qué usuario o en qué rango de fechas?",
+}
+TEMAS_ELEGIBLES = tuple(PREGUNTAS_TEMA)
+MOTIVO_TEMA_ELEGIDO = "elegido por el usuario"
+
+# Panorama general por tema, para responder algo útil aunque la pregunta no traiga filtros.
+PANORAMA_TEMA = {
+    "tickets": "da el total de tickets y el desglose por estado (contar_tickets sin filtros y con cada estado)",
+    "equipos": "lista los dispositivos registrados y resume cuántos hay por ubicación y por tipo (listar_dispositivos)",
+    "accesos": "resume los registros de auditoría más recientes con severidad ERROR o CRITICAL (consultar_logs)",
+}
+
+
+def _indicacion_tema(tema: str) -> str:
+    return f"""
+
+El usuario ya eligió el tema «{tema}»: no le pidas que elija un tema. Si la pregunta no trae filtros
+o datos suficientes, {PANORAMA_TEMA[tema]}. Si aun así no puedes dar ninguna respuesta útil,
+responde exactamente con esta pregunta y nada más: {PREGUNTAS_TEMA[tema]}"""
+
+
 class Decision(BaseModel):
     """Lo que decide el coordinador tras ver el resultado del clasificador."""
 
@@ -109,6 +142,12 @@ class Decision(BaseModel):
     pregunta_al_usuario: str = Field(
         description="Pregunta concreta para el usuario si accion es pedir_informacion; vacía si no."
     )
+
+
+def _es_pregunta_tema(respuesta: str, tema: str) -> bool:
+    """El agente respondió solo con la pregunta específica del tema (no pudo dar un panorama)."""
+    limpia = respuesta.strip().strip("«»\"'").strip()
+    return limpia == PREGUNTAS_TEMA[tema]
 
 
 @dataclass
@@ -122,7 +161,8 @@ class Atencion:
     aclaracion: bool  # True si se pidió precisar (confianza baja o falta información)
     llamadas: int
     costo_total: float
-    # aclaracion | consulta | incidencia | fuera_de_alcance | general | servicio_no_disponible
+    # aclaracion | aclaracion_tema | consulta | incidencia | fuera_de_alcance | general | servicio_no_disponible
+    # (aclaracion_tema: pregunta específica del tema elegido, sin botones de tema)
     ruta: str = "consulta"
     confianza: float | None = None  # confianza del enrutador
     clasificacion: dict | None = None  # resultado real del clasificador (ruta incidencia)
@@ -150,12 +190,27 @@ class AsistenteConsultas:
         self.clasificador = clasificador
         self.enrutador = Enrutador(cliente, traza=traza)
         self.registro = crear_registro(repositorio, clasificador, incluir_logs=incluir_logs)
-        sistema = SISTEMA_CONSULTAS if incluir_logs else SISTEMA_CONSULTAS + SIN_ACCESO_LOGS
-        self.agente = AgenteReAct(cliente, self.registro, traza, sistema=sistema)
+        self.sistema_consultas = SISTEMA_CONSULTAS if incluir_logs else SISTEMA_CONSULTAS + SIN_ACCESO_LOGS
+        self.agente = AgenteReAct(cliente, self.registro, traza, sistema=self.sistema_consultas)
         self.especialista = AgenteReAct(cliente, self.registro, traza, max_pasos=6, sistema=SISTEMA_INCIDENCIA)
 
-    def responder(self, pregunta: str) -> Atencion:
-        """Enruta la pregunta y la atiende con el flujo que corresponde a su intención."""
+    def responder(
+        self,
+        pregunta: str,
+        tema: str | None = None,
+        texto_incidencia: str | None = None,
+        seguimiento: bool = False,
+    ) -> Atencion:
+        """Enruta la pregunta y la atiende con el flujo que corresponde a su intención.
+
+        Con `tema` (elegido por el usuario en una aclaración) no se llama al enrutador: el tema
+        manda, con confianza 1.0, y nunca se vuelve a pedir la aclaración de tema. Si faltan datos
+        se hace la pregunta específica del tema (PREGUNTAS_TEMA). `texto_incidencia` es lo que se
+        clasifica en una incidencia (la pregunta original, sin el texto de la aclaración) y
+        `seguimiento` indica que el usuario ya respondió a esa pregunta específica.
+        """
+        if tema is not None and tema not in TEMAS_ELEGIBLES:
+            raise ValueError(f"Tema no elegible: {tema!r}")
         uso = self.cliente.uso  # contador compartido: sirve para medir esta atención
         llamadas_antes, costo_antes = uso.llamadas, uso.costo_usd
         eventos_antes = len(self.traza.eventos)
@@ -172,14 +227,20 @@ class AsistenteConsultas:
         # 1. Enrutar: una llamada barata con el modelo rápido.
         self.traza.seccion("Clasificación")
         self.traza.evento("pregunta", texto=pregunta)
-        ruta = self.enrutador.clasificar(pregunta)
+        if tema is not None:
+            # El tema elegido por el usuario manda: no se gasta otra llamada en el enrutador.
+            ruta = Ruta(tipo=tema, confianza=1.0, motivo=MOTIVO_TEMA_ELEGIDO)
+            self.traza.nota("🧭 Ruta:", f"{tema} (elegido por el usuario)")
+        else:
+            ruta = self.enrutador.clasificar(pregunta)
         self.traza.evento(
-            "ruta", tipo=ruta.tipo, confianza=ruta.confianza, motivo=ruta.motivo, umbral=self.enrutador.umbral
+            "ruta", tipo=ruta.tipo, confianza=ruta.confianza, motivo=ruta.motivo, umbral=self.enrutador.umbral,
+            elegido_por_usuario=tema is not None,
         )
         base = {"tipo": ruta.tipo, "confianza": ruta.confianza}
 
-        # 2. Con poca confianza no se adivina ni se consultan datos.
-        if not self.enrutador.es_confiable(ruta):
+        # 2. Con poca confianza no se adivina ni se consultan datos (nunca con un tema elegido).
+        if tema is None and not self.enrutador.es_confiable(ruta):
             self.traza.nota(
                 "Derivación:",
                 f"confianza {ruta.confianza:.2f} bajo el umbral {self.enrutador.umbral} -> se pide aclaración",
@@ -199,35 +260,81 @@ class AsistenteConsultas:
 
         # 4. Incidencias: especialista con el clasificador del primer parcial.
         if ruta.tipo == "incidencia":
-            return self._atender_incidencia(pregunta, atencion, base)
+            return self._atender_incidencia(pregunta, atencion, base, texto_incidencia or pregunta,
+                                            tema_elegido=tema is not None, seguimiento=seguimiento)
 
         # 5. Consultas de datos: agente ReAct con las herramientas de solo lectura.
-        resultado = self.agente.investigar(pregunta)
+        agente = self.agente
+        if tema is not None:
+            # Con el tema fijado, el agente da un panorama general en vez de pedir otra aclaración.
+            agente = AgenteReAct(self.cliente, self.registro, self.traza, max_pasos=self.agente.max_pasos,
+                                 sistema=self.sistema_consultas + _indicacion_tema(tema),
+                                 max_llamadas_por_paso=self.agente.max_llamadas_por_paso)
+        resultado = agente.investigar(pregunta)
         self.traza.respuesta(resultado.respuesta)
         self.traza.uso(uso)
+        if tema is not None and _es_pregunta_tema(resultado.respuesta, tema):
+            return atencion(respuesta=PREGUNTAS_TEMA[tema], completa=False, aclaracion=True, ruta="aclaracion_tema",
+                            llamadas_omitidas=resultado.llamadas_omitidas, **base)
         return atencion(respuesta=resultado.respuesta, completa=resultado.completa, aclaracion=False,
                         ruta="consulta", llamadas_omitidas=resultado.llamadas_omitidas, **base)
 
-    def _atender_incidencia(self, pregunta: str, atencion: Any, base: dict) -> Atencion:
-        """Clasifica con el modelo real, decide si falta información y recomienda el procedimiento."""
+    def _atender_incidencia(
+        self,
+        pregunta: str,
+        atencion: Any,
+        base: dict,
+        texto_clasificar: str,
+        tema_elegido: bool = False,
+        seguimiento: bool = False,
+    ) -> Atencion:
+        """Clasifica con el modelo real, decide si falta información y recomienda el procedimiento.
+
+        Con el tema elegido por el usuario (y antes de que responda a la pregunta específica), si el
+        clasificador no reconoce un síntoma de red se hace la pregunta de síntoma del tema.
+        """
         self.traza.seccion("Especialista en incidencias")
+        preguntar_sintoma = tema_elegido and not seguimiento
+
+        def pregunta_tema(**extra: Any) -> Atencion:
+            self.traza.respuesta(PREGUNTAS_TEMA["incidencia"], titulo="Se pide el síntoma")
+            return atencion(respuesta=PREGUNTAS_TEMA["incidencia"], completa=False, aclaracion=True,
+                            ruta="aclaracion_tema", **extra, **base)
 
         # Tool use: el servicio de predicción del primer parcial, siempre en el flujo principal.
-        self.traza.accion("clasificar_incidencia", {"texto": pregunta})
+        self.traza.accion("clasificar_incidencia", {"texto": texto_clasificar})
+
+        def paso(estado: str, resumen: str, texto: str = texto_clasificar) -> None:
+            # Turno 0: el clasificador corre antes del bucle ReAct, siempre en el flujo principal.
+            self.traza.evento("paso_herramienta", turno=0, herramienta="clasificar_incidencia",
+                              argumentos={"texto": texto}, estado=estado, resumen=recortar(resumen))
+
+        texto = texto_clasificar
         try:
             if self.clasificador is None:
                 raise ServicioNoDisponible("No hay clasificador configurado.")
-            clasificacion = self.clasificador.clasificar_incidencia(validar_texto_incidencia(pregunta))
+            texto = validar_texto_incidencia(texto_clasificar)
+            clasificacion = self.clasificador.clasificar_incidencia(texto)
         except ErrorArgumento as error:
             self.traza.observacion(str(error), es_error=True)
+            paso("error", str(error))
+            if preguntar_sintoma:
+                return pregunta_tema()
             return atencion(respuesta=PEDIR_DETALLES, completa=False, aclaracion=True, ruta="incidencia", **base)
         except ServicioNoDisponible as error:
             self.traza.observacion(f"ServicioNoDisponible: {error}", es_error=True)
+            paso("error", "Servicio de clasificación no disponible.", texto)
             self.traza.respuesta(RESPUESTA_SERVICIO_NO_DISPONIBLE, titulo="Servicio no disponible")
             return atencion(respuesta=RESPUESTA_SERVICIO_NO_DISPONIBLE, completa=False, aclaracion=False,
                             ruta="servicio_no_disponible", **base)
         resumen = json.dumps(clasificacion, ensure_ascii=False)
         self.traza.observacion(resumen)
+        paso("ok", resumir_clasificacion(clasificacion), texto)
+
+        # Tema elegido pero el texto no describe un síntoma de red: pregunta de síntoma (sin botones).
+        nivel = (clasificacion.get("relevancia") or {}).get("nivel", "adecuada")
+        if preguntar_sintoma and nivel != "adecuada":
+            return pregunta_tema(clasificacion=clasificacion)
 
         # Con el resultado del clasificador, el modelo decide el paso siguiente.
         decision = self.cliente.estructurado(

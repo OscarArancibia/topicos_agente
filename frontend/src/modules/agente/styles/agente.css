@@ -386,3 +386,108 @@ main:has(> .agente-pagina) { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: reduce) {
   .agente-fila-usuario, .agente-tarjeta { animation: none; }
 }
+
+/* ---------- Traza por respuesta (tokens --tc-* de shared/styles/tema-claro.css) ---------- */
+.agente-traza[open] {
+  padding: 8px 12px 12px;
+  background: var(--tc-superficie-baja);
+  border: 1px solid var(--tc-borde);
+  border-radius: var(--tc-radio);
+}
+.agente-traza-seccion { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.agente-traza-seccion + .agente-traza-seccion { border-top: 1px solid var(--tc-contenedor-alto); margin-top: 8px; }
+.agente-traza-seccion h3 {
+  margin: 0;
+  font-family: var(--tc-fuente);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--tc-texto-sec);
+}
+.agente-traza-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.agente-traza-etiqueta { font-size: 12px; color: var(--tc-texto-sec); }
+.agente-traza-nota { margin: 0; font-size: 12px; color: var(--tc-texto-sec); }
+.agente-traza-pasos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.agente-traza-pasos li { display: flex; flex-direction: column; gap: 4px; color: var(--tc-texto); }
+.agente-traza-pasos li::marker { font-family: var(--tc-mono); font-size: 12px; color: var(--tc-texto-sec); }
+.agente-traza-argumentos {
+  font-family: var(--tc-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--tc-texto);
+  overflow-wrap: anywhere;
+}
+.agente-traza-resumen { margin: 0; font-size: 12px; line-height: 18px; color: var(--tc-texto-sec); }
+
+/* ---------- Recorrido de la pregunta: panel lateral (tokens --tc-* de shared/styles/tema-claro.css) ---------- */
+.agente-recorrido-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.agente-recorrido-caja {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--tc-borde);
+  border-radius: var(--tc-radio);
+  background: var(--tc-blanco);
+  color: var(--tc-texto);
+  animation: agente-entrar .22s cubic-bezier(.2, 0, 0, 1) both;
+  transition: background-color .2s, border-color .2s;
+}
+/* Activo: el mismo estilo del enlace activo de la barra de navegación. */
+.agente-recorrido-caja.activo { background: var(--tc-primario-cont); border-color: var(--tc-primario); }
+/* Listo: verde de éxito del tema claro. */
+.agente-recorrido-caja.listo { background: var(--tc-exito-fondo); border-color: var(--tc-exito-fondo); }
+.agente-recorrido-nombre {
+  font-family: var(--tc-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agente-recorrido-flecha { align-self: center; color: var(--tc-contorno); font-size: 12px; line-height: 14px; }
+.agente-recorrido-aviso { margin: 0; font-size: 12px; color: var(--tc-texto-sec); }
+.agente-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Nuevo chat (botón secundario con los tokens --tc-* del tema claro) ---------- */
+.agente-cabecera-acciones { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.agente-boton-secundario {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: var(--tc-blanco);
+  color: var(--tc-texto);
+  border: 1px solid var(--tc-borde);
+  border-radius: 999px;
+  font-family: var(--tc-fuente);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color .15s ease-out, border-color .15s ease-out;
+}
+.agente-boton-secundario:hover:not(:disabled) { background: var(--tc-contenedor); border-color: var(--tc-primario); }
+.agente-boton-secundario:disabled { opacity: .5; cursor: not-allowed; }
+.agente-boton-secundario:focus-visible { outline: 2px solid var(--tc-primario); outline-offset: 2px; }

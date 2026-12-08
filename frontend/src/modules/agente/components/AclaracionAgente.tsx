@@ -1,4 +1,5 @@
 import { MensajeAclaracion } from '../types/agente.types';
+import { TrazaRespuesta } from './TrazaRespuesta';
 
 interface Props {
   mensaje: MensajeAclaracion;
@@ -18,6 +19,7 @@ export function AclaracionAgente({ mensaje, onElegir }: Props) {
           ))}
         </div>
       )}
+      {mensaje.recorrido && <TrazaRespuesta recorrido={mensaje.recorrido} />}
     </article>
   );
 }

@@ -1,7 +1,7 @@
 import { ClasificacionIncidencia, MensajeRespuesta } from '../types/agente.types';
 import { BloquesRespuesta, Fragmento } from './BloquesRespuesta';
 import { IconoInfo } from './IconosAgente';
-import { RegistroEjecucion } from './RegistroEjecucion';
+import { TrazaRespuesta } from './TrazaRespuesta';
 
 const NIVEL_RELEVANCIA: Record<ClasificacionIncidencia['relevancia']['nivel'], string> = {
   adecuada: 'texto reconocido',
@@ -56,13 +56,14 @@ export function RespuestaAgente({ mensaje }: { mensaje: MensajeRespuesta }) {
           </p>
           {secciones && secciones.datosUsados.length > 0 && (
             <details className="agente-detalle">
-              <summary>Cómo se obtuvo esta respuesta</summary>
+              <summary>Detalle de los datos usados</summary>
               <BloquesRespuesta bloques={secciones.datosUsados} className="agente-md agente-md-compacto" />
             </details>
           )}
-          {mensaje.registro && <RegistroEjecucion ejecucionId={mensaje.ejecucionId} eventos={mensaje.registro} />}
         </footer>
       )}
+
+      {mensaje.recorrido && <TrazaRespuesta recorrido={mensaje.recorrido} />}
     </article>
   );
 }

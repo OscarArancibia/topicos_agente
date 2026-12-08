@@ -12,7 +12,13 @@ export function HiloConversacion({ mensajes, onElegirOpcion }: Props) {
   const final = useRef<HTMLDivElement>(null);
   const cantidadPrevia = useRef(mensajes.length);
 
-  // Solo desplaza con mensajes nuevos, no al abrir la vista
+  // Al volver a la vista (el chat se conserva en AgenteProvider), muestra el último mensaje.
+  useEffect(() => {
+    if (mensajes.length) final.current?.scrollIntoView({ block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Desplaza suavemente con cada mensaje nuevo
   useEffect(() => {
     if (mensajes.length <= cantidadPrevia.current) return;
     cantidadPrevia.current = mensajes.length;

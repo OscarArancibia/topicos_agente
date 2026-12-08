@@ -144,11 +144,15 @@ class AgenteReAct:
             for llamada in ejecutar:
                 entrada = dict(llamada.args or {})
                 self.traza.accion(llamada.name, entrada)
-                parte = self.registro.resolver(llamada)
-                contenido = parte.function_response.response
-                es_error = "error" in contenido
-                texto = contenido["error"] if es_error else contenido["output"]
+                ejecucion = self.registro.ejecutar_detallado(llamada.name, entrada)
+                parte = resultado_herramienta(llamada.name, ejecucion.texto, ejecucion.es_error,
+                                              getattr(llamada, "id", None))
+                es_error, texto = ejecucion.es_error, ejecucion.texto
                 self.traza.observacion(texto, es_error)
+                # Paso estructurado para la traza de la respuesta (lo escribe el código, no el modelo).
+                self.traza.evento("paso_herramienta", turno=numero, herramienta=llamada.name,
+                                  argumentos=ejecucion.argumentos, estado="error" if es_error else "ok",
+                                  resumen=ejecucion.resumen)
                 paso.acciones.append({"herramienta": llamada.name, "entrada": entrada})
                 paso.observaciones.append({"texto": texto, "es_error": es_error})
                 resultados.append(parte)
@@ -157,6 +161,9 @@ class AgenteReAct:
                 self.traza.evento("llamada_omitida", nombre=llamada.name, argumentos=entrada,
                                   limite=self.max_llamadas_por_paso)
                 paso.omitidas.append({"herramienta": llamada.name, "entrada": entrada})
+                self.traza.evento("paso_herramienta", turno=numero, herramienta=llamada.name,
+                                  argumentos=self.registro.argumentos_validados(llamada.name, entrada),
+                                  estado="omitida")
                 resultados.append(resultado_herramienta(
                     llamada.name, MENSAJE_LIMITE_LLAMADAS, es_error=True, id_llamada=getattr(llamada, "id", None)))
             omitidas += len(excedentes)

@@ -37,6 +37,7 @@ from agentes.asistente_consultas.tool_use import crear_registro  # noqa: E402
 from agentes.comun.cliente import ClienteLLM, RespuestaRechazada  # noqa: E402
 from agentes.comun.config import RAIZ as RAIZ_AGENTES, cargar_config  # noqa: E402
 from agentes.comun.traza import Traza  # noqa: E402
+from modules.asistente.traza import calcular_ruta, construir_traza  # noqa: E402  (usa agentes/, ya en sys.path)
 
 logger = logging.getLogger(__name__)
 
@@ -47,9 +48,11 @@ MAXIMO_LISTADO = 100
 TEMAS_ACLARACION = ('incidencia', 'tickets', 'equipos', 'accesos')
 
 
-def combinar_aclaracion(pregunta: str, aclaracion: str) -> str:
-    """Único lugar donde se une la pregunta original con el tema elegido en la aclaración."""
-    return f'Pregunta original: {pregunta}. Tema elegido por el usuario: {aclaracion}.'
+def combinar_aclaracion(pregunta: str, aclaracion: str, detalle: str | None = None) -> str:
+    """Único lugar donde se une la pregunta original con el tema elegido (y la respuesta del
+    usuario a la pregunta específica de ese tema, si la hay)."""
+    texto = f'Pregunta original: {pregunta}. Tema elegido por el usuario: {aclaracion}.'
+    return f'{texto} Detalle del usuario: {detalle}.' if detalle else texto
 
 
 def _errores_modelo() -> tuple[type[BaseException], ...]:
@@ -131,14 +134,31 @@ class ConsultaAsistenteView(APIView):
             return _error('PREGUNTA_LARGA', f'La pregunta no puede superar {LONGITUD_MAXIMA} caracteres.',
                           status.HTTP_400_BAD_REQUEST)
 
-        # Respuesta a una aclaración: "pregunta" es la pregunta original y "aclaracion", el tema elegido.
-        aclaracion = request.data.get('aclaracion') if hasattr(request.data, 'get') else None
+        # Respuesta a una aclaración. Dos formas:
+        # - {"pregunta": <original>, "aclaracion": <tema>}: el usuario eligió el tema.
+        # - {"pregunta": <respuesta>, "aclaracion": <tema>, "pregunta_original": <original>}: el usuario
+        #   respondió a la pregunta específica de ese tema; el tema sigue fijado.
+        datos = request.data if hasattr(request.data, 'get') else {}
+        aclaracion = datos.get('aclaracion')
+        original = datos.get('pregunta_original')
+        tema, texto_incidencia, seguimiento = None, None, False
+        if original is not None and aclaracion is None:
+            return _error('ACLARACION_INVALIDA', 'Falta el tema de la aclaración.', status.HTTP_400_BAD_REQUEST)
         if aclaracion is not None:
             tema = aclaracion.strip().lower() if isinstance(aclaracion, str) else ''
             if tema not in TEMAS_ACLARACION:
                 return _error('ACLARACION_INVALIDA', 'El tema de la aclaración no es válido.',
                               status.HTTP_400_BAD_REQUEST, {'aclaracion': [f"Valores válidos: {', '.join(TEMAS_ACLARACION)}."]})
-            pregunta = combinar_aclaracion(pregunta, tema)
+            if original is not None:
+                original = original.strip() if isinstance(original, str) else ''
+                if not original or len(original) > LONGITUD_MAXIMA:
+                    return _error('PREGUNTA_ORIGINAL_INVALIDA', 'La pregunta original no es válida.',
+                                  status.HTTP_400_BAD_REQUEST)
+                texto_incidencia, seguimiento = f'{original}. {pregunta}', True
+                pregunta = combinar_aclaracion(original, tema, pregunta)
+            else:
+                texto_incidencia = pregunta
+                pregunta = combinar_aclaracion(pregunta, tema)
 
         inicio = perf_counter()
         ejecucion = EjecucionAgente(usuario=request.user.get_username(), pregunta=pregunta)
@@ -166,7 +186,8 @@ class ConsultaAsistenteView(APIView):
                                        incluir_logs=incluir_logs)
 
         try:
-            atencion = asistente.responder(pregunta)
+            atencion = asistente.responder(pregunta, tema=tema, texto_incidencia=texto_incidencia,
+                                           seguimiento=seguimiento)
         except _errores_modelo() as exc:
             # Solo el tipo y el código HTTP: el texto podría incluir datos de la petición.
             codigo_http = getattr(exc, 'code', None)
@@ -187,7 +208,10 @@ class ConsultaAsistenteView(APIView):
                           'El asistente no pudo responder en este momento. Inténtalo de nuevo en unos minutos.',
                           status.HTTP_502_BAD_GATEWAY, **extra)
 
-        herramientas = [e['nombre'] for e in atencion.registro if e['evento'] == 'herramienta']
+        # Traza y ruta salen del registro de ejecución, filtrados por rol (no del texto del modelo).
+        traza_respuesta = construir_traza(atencion.registro, es_admin=incluir_logs)
+        ruta_ejecucion = calcular_ruta(traza_respuesta)
+        herramientas = [p['herramienta'] for p in traza_respuesta if p['tipo'] == 'herramienta']
         guardar(ruta=atencion.ruta, tipo=atencion.tipo, confianza=atencion.confianza,
                 clasificacion=atencion.clasificacion, respuesta=atencion.respuesta, completa=atencion.completa,
                 aclaracion=atencion.aclaracion, llamadas=atencion.llamadas, costo_total=atencion.costo_total,
@@ -202,6 +226,8 @@ class ConsultaAsistenteView(APIView):
                 'ejecucion_id': ejecucion.pk,
                 'duracion_ms': ejecucion.duracion_ms,
             },
+            'ruta': ruta_ejecucion,
+            'traza': traza_respuesta,
         }, status=status.HTTP_200_OK)
 
 
