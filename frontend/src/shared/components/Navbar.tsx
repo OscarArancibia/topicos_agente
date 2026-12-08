@@ -7,6 +7,7 @@ import '../styles/navbar.css';
 
 const ENLACES = [
   { ruta: '/tickets', titulo: 'Tickets' },
+  { ruta: '/dispositivos', titulo: 'Dispositivos' },
   { ruta: '/reportes', titulo: 'Reportes' },
   { ruta: '/nlp', titulo: 'NLP' },
   { ruta: '/logs', titulo: 'Logs' },

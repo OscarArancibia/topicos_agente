@@ -1,20 +1,36 @@
 import { DispositivoInventario } from '../types/dispositivos.types';
 import { ETIQUETA_ESTADO_DISPOSITIVO, TONO_ESTADO_DISPOSITIVO } from '../utils/etiquetas';
+import { IconoEditar } from './IconosDispositivos';
 
 const COLUMNAS = ['Equipo', 'Tipo', 'IP / MAC', 'Ubicación', 'Estado'];
 
-export function TablaDispositivos({ dispositivos, cargando }: { dispositivos: DispositivoInventario[]; cargando: boolean }) {
+interface Propiedades {
+  dispositivos: DispositivoInventario[];
+  cargando: boolean;
+  onSeleccionar: (dispositivo: DispositivoInventario) => void;
+}
+
+export function TablaDispositivos({ dispositivos, cargando, onSeleccionar }: Propiedades) {
   const total = dispositivos.length;
   return <div className="tc-tabla-contenedor dispositivos-tabla" aria-busy={cargando}>
     <div className="dispositivos-tabla-cabecera">
-      <h2 className="tc-titulo-md" id="titulo-dispositivos">Dispositivos registrados</h2>
+      <div>
+        <h2 className="tc-titulo-md" id="titulo-dispositivos">Dispositivos registrados</h2>
+        <p className="tc-pequeno tc-texto-sec">Selecciona un equipo para editarlo.</p>
+      </div>
       <span className="tc-pastilla tc-secundario tc-mono">{total} {total === 1 ? 'equipo' : 'equipos'}</span>
     </div>
     <div className="dispositivos-tabla-scroll">
       <table className="tc-tabla" aria-labelledby="titulo-dispositivos">
         <thead><tr>{COLUMNAS.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
-        <tbody>{!cargando && dispositivos.map(d => <tr key={d.id}>
-          <td className="tc-titulo-md dispositivos-nombre" title={d.notas || undefined}>{d.nombre}</td>
+        <tbody>{!cargando && dispositivos.map(d => <tr key={d.id} className="dispositivos-fila" onClick={() => onSeleccionar(d)}>
+          <td className="dispositivos-nombre" title={d.notas || undefined}>
+            {/* El botón da acceso por teclado; la fila entera también es clicable */}
+            <button type="button" className="dispositivos-editar" onClick={e => { e.stopPropagation(); onSeleccionar(d); }}
+              aria-label={`Editar ${d.nombre}`}>
+              <span className="tc-titulo-md">{d.nombre}</span><IconoEditar />
+            </button>
+          </td>
           <td className="tc-pequeno tc-texto-sec">{d.tipo || 'Sin tipo'}</td>
           <td>
             <span className="dispositivos-red">

@@ -1,5 +1,4 @@
 /* Gestión de tickets: tema claro (tokens --tc-* de shared/styles/tema-claro.css). */
-.tickets-pagina { padding-inline: max(var(--tc-margen), calc((100% - 1360px) / 2)); }
 .tickets-pagina > .tc-cabecera p { max-width: 64ch; }
 .tickets-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .tickets-acciones a.tc-boton { text-decoration: none; }
@@ -9,6 +8,17 @@
 /* Formulario (4 columnas) + historial (8 columnas) */
 .tickets-columnas { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px; align-items: start; }
 .tickets-historial { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Escritorio: la página ocupa el alto visible bajo la barra (64px); ambas columnas se estiran
+   hasta abajo y el historial desplaza sus filas por dentro cuando no caben. */
+@media (min-width: 1024px) {
+  .tickets-pagina { flex: none; height: calc(100dvh - 64px); min-height: 640px; }
+  .tickets-columnas { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .tickets-formulario { min-height: 0; overflow-y: auto; }
+  .tickets-historial { min-height: 0; }
+  .tickets-tabla { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .tickets-tabla-scroll { flex: 1; min-height: 0; overflow: auto; }
+}
 
 .tickets-formulario { display: flex; flex-direction: column; gap: 16px; }
 .tickets-formulario > header { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--tc-borde); }
@@ -31,6 +41,8 @@
 .tickets-tabla { overflow: hidden; }
 .tickets-tabla-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; background: var(--tc-blanco); border-bottom: 1px solid var(--tc-borde); }
 .tickets-tabla-scroll { overflow-x: auto; }
+/* Cabecera fija al desplazar las filas */
+.tickets-tabla .tc-tabla thead th { position: sticky; top: 0; z-index: 1; }
 .tickets-tabla tbody { background: var(--tc-blanco); }
 .tickets-tabla .tc-tabla th, .tickets-tabla .tc-tabla td { padding: 12px 10px; }
 .tickets-id { color: var(--tc-primario); }
@@ -47,7 +59,11 @@
   .tickets-filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tickets-filtro-categoria { grid-column: span 3; }
 }
-@media (max-width: 1023px) { .tickets-columnas { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) {
+  .tickets-columnas { grid-template-columns: minmax(0, 1fr); }
+  /* Pantallas pequeñas: el historial se desplaza dentro de un alto máximo */
+  .tickets-tabla-scroll { max-height: 70vh; overflow: auto; }
+}
 @media (max-width: 599px) {
   .tickets-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tickets-filtro-categoria, .tickets-limpiar { grid-column: span 2; }

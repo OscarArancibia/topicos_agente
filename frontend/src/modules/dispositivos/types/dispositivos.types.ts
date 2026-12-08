@@ -34,3 +34,12 @@ export interface OpcionesDispositivos {
   tiposRegistro: string[];
   estados: { valor: DispositivoEstado; etiqueta: string }[];
 }
+
+/** Campos editables (PATCH /dispositivos/:id/). La MAC y el tipo son de solo lectura. */
+export interface EdicionDispositivoPayload {
+  nombre: string;
+  estado: DispositivoEstado;
+  ip: string;
+  ubicacion: string;
+  notas: string;
+}

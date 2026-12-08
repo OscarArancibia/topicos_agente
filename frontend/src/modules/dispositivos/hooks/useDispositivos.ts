@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { dispositivosApi } from '../services/dispositivosApi';
-import { DispositivoInventario, FiltrosDispositivos, OpcionesDispositivos, RegistroDispositivoPayload } from '../types/dispositivos.types';
+import { DispositivoInventario, EdicionDispositivoPayload, FiltrosDispositivos, OpcionesDispositivos, RegistroDispositivoPayload } from '../types/dispositivos.types';
 import { mensajeError } from '../utils/etiquetas';
 
 const OPCIONES_VACIAS: OpcionesDispositivos = { tipos: [], tiposRegistro: [], estados: [] };
@@ -42,5 +42,12 @@ export const useDispositivos = () => {
     return creado;
   };
 
-  return { dispositivos, opciones, filtros, cargando, error, actualizarFiltros, registrar, refrescar: () => cargar(filtros) };
+  /** Guarda la edición y recarga la lista (el dispositivo puede dejar de cumplir los filtros). */
+  const editar = async (id: number, cambios: EdicionDispositivoPayload) => {
+    const actualizado = await dispositivosApi.editar(id, cambios);
+    await cargar(filtros);
+    return actualizado;
+  };
+
+  return { dispositivos, opciones, filtros, cargando, error, actualizarFiltros, registrar, editar, refrescar: () => cargar(filtros) };
 };

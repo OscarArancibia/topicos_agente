@@ -10,7 +10,7 @@ const fechaCorta = (valor: string) => new Date(valor).toLocaleString('es-BO', {
 export function TablaTickets({ tickets, cargando, total }: { tickets: Ticket[]; cargando: boolean; total: number }) {
   return <div className="tc-tabla-contenedor tickets-tabla" aria-busy={cargando}>
     <div className="tickets-tabla-cabecera">
-      <h2 className="tc-titulo-md" id="titulo-historial">Historial de incidentes · horario de Bolivia</h2>
+      <h2 className="tc-titulo-md" id="titulo-historial">Historial de incidentes</h2>
       <span className="tc-pastilla tc-secundario tc-mono">{total} {total === 1 ? 'registro' : 'registros'}</span>
     </div>
     <div className="tickets-tabla-scroll">

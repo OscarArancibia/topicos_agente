@@ -1,5 +1,5 @@
 from django.db.models import Q
-from rest_framework.generics import ListCreateAPIView
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateAPIView
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -7,8 +7,10 @@ from rest_framework.permissions import IsAuthenticated
 from core.pagination import PageSizePagination
 from modules.tickets.domain.models import Dispositivo, DispositivoEstado, Ticket, TIPOS_DISPOSITIVO
 from modules.tickets.api.filters import filter_tickets
-from modules.tickets.api.serializers import DispositivoSerializer, RegistroDispositivoSerializer, TicketSerializer
-from modules.tickets.services.dispositivo_service import registrar_dispositivo
+from modules.tickets.api.serializers import (
+    DispositivoSerializer, EdicionDispositivoSerializer, RegistroDispositivoSerializer, TicketSerializer,
+)
+from modules.tickets.services.dispositivo_service import actualizar_dispositivo, registrar_dispositivo
 from modules.tickets.services.usuario_service import resolver_usuario_negocio
 
 class TicketListCreateView(ListCreateAPIView):
@@ -65,6 +67,24 @@ class DispositivoListCreateView(ListCreateAPIView):
             notas=datos.get('notas', ''),
         )
         return Response({"success": True, "data": DispositivoSerializer(dispositivo).data}, status=status.HTTP_201_CREATED)
+
+
+class DispositivoDetalleView(RetrieveUpdateAPIView):
+    """
+    GET   -> un dispositivo con su detalle de inventario.
+    PATCH -> edita nombre, estado, IP, ubicación o notas (la MAC y el tipo son de solo lectura).
+    """
+    serializer_class = DispositivoSerializer
+    permission_classes = [IsAuthenticated]
+    queryset = Dispositivo.objects.select_related('detalle')
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def update(self, request, *args, **kwargs):
+        dispositivo = self.get_object()
+        entrada = EdicionDispositivoSerializer(dispositivo, data=request.data, partial=True)
+        entrada.is_valid(raise_exception=True)
+        actualizado = actualizar_dispositivo(dispositivo, entrada.validated_data)
+        return Response({"success": True, "data": DispositivoSerializer(actualizado).data})
 
 
 class DispositivoOpcionesView(APIView):

@@ -91,6 +91,53 @@ class RegistroDispositivoSerializer(serializers.Serializer):
     def validate_notas(self, value: str) -> str:
         return value.strip()
 
+class EdicionDispositivoSerializer(serializers.Serializer):
+    """
+    Edición parcial de un dispositivo. Editables: nombre, estado, IP, ubicación y notas.
+    La MAC identifica el hardware y el tipo clasifica el equipo: no se pueden cambiar.
+    """
+    CAMPOS_FIJOS = {'mac': 'La dirección MAC no se puede modificar.', 'tipo': 'El tipo de equipo no se puede modificar.'}
+
+    nombre = serializers.CharField(max_length=100, trim_whitespace=True, required=False)
+    estado = serializers.ChoiceField(choices=DispositivoEstado.choices, required=False)
+    ip = serializers.IPAddressField(required=False, allow_null=True, allow_blank=True)
+    ubicacion = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=100)
+    notas = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+    def to_internal_value(self, data):
+        actual = self.instance
+        errores = {}
+        for campo, mensaje in self.CAMPOS_FIJOS.items():
+            if campo in data:
+                valor_actual = (actual.tipo if campo == 'tipo' else getattr(_detalle(actual), 'direccion_mac', None)) if actual else None
+                enviado = data[campo]
+                if campo == 'mac' and enviado:
+                    enviado = ':'.join(re.findall('..', re.sub(r'[^0-9A-Fa-f]', '', str(enviado)).upper()))
+                if (enviado or None) != (valor_actual or None):
+                    errores[campo] = [mensaje]
+        if errores:
+            raise serializers.ValidationError(errores)
+        return super().to_internal_value(data)
+
+    def validate_nombre(self, value: str) -> str:
+        if Dispositivo.objects.filter(nombre__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError('Ya existe un dispositivo con ese nombre.')
+        return value
+
+    def validate_ip(self, value):
+        if not value:
+            return None
+        if DispositivoDetalle.objects.filter(direccion_ip=value).exclude(dispositivo_id=self.instance.pk).exists():
+            raise serializers.ValidationError('La dirección IP ya está asignada a otro dispositivo.')
+        return value
+
+    def validate_ubicacion(self, value):
+        return value.strip() or None if value else None
+
+    def validate_notas(self, value: str) -> str:
+        return value.strip()
+
+
 class TicketSerializer(serializers.ModelSerializer):
     dispositivoId = serializers.PrimaryKeyRelatedField(source='dispositivo', queryset=Dispositivo.objects.all())
     # Opcional: si no se envía, se usa el usuario autenticado (ver TicketListCreateView)

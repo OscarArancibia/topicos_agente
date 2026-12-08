@@ -11,7 +11,9 @@ from modules.tickets.domain.models import Dispositivo, DispositivoDetalle, Ticke
 URL = '/api/v1/dispositivos/'
 
 
-class PruebasDispositivos(TransactionTestCase):
+class BaseDispositivos(TransactionTestCase):
+    """Preparación común: tablas de negocio y cliente autenticado (sin pruebas propias)."""
+
     def setUp(self):
         # Las tablas de negocio (managed=False) se crean con el comando del proyecto.
         call_command('preparar_base', stdout=StringIO())
@@ -32,6 +34,8 @@ class PruebasDispositivos(TransactionTestCase):
         datos.update(cambios)
         return self.cliente.post(URL, datos, format='json')
 
+
+class PruebasDispositivos(BaseDispositivos):
     def test_registra_dispositivo_con_detalle(self):
         respuesta = self.registrar()
         self.assertEqual(respuesta.status_code, 201, respuesta.content)
@@ -76,7 +80,8 @@ class PruebasDispositivos(TransactionTestCase):
         self.assertEqual(len(todos), 3)
         previo = next(d for d in todos if d['nombre'] == 'Router-Demo')
         self.assertIsNone(previo['estado'])
-        self.assertEqual([d['nombre'] for d in self.cliente.get(URL, {'tipo': 'Router'}).json()], ['Router Cisco RV340', 'Router-Demo'])
+        # El orden exacto depende de la intercalación del motor (SQLite vs PostgreSQL)
+        self.assertCountEqual([d['nombre'] for d in self.cliente.get(URL, {'tipo': 'Router'}).json()], ['Router Cisco RV340', 'Router-Demo'])
         self.assertEqual([d['nombre'] for d in self.cliente.get(URL, {'estado': 'OPERATIVO'}).json()], ['AP WiFi Sala B'])
         self.assertEqual([d['nombre'] for d in self.cliente.get(URL, {'busqueda': '192.168.20'}).json()], ['AP WiFi Sala B'])
         self.assertEqual([d['nombre'] for d in self.cliente.get(URL, {'busqueda': 'laborat'}).json()], ['Router-Demo'])
@@ -91,3 +96,49 @@ class PruebasDispositivos(TransactionTestCase):
     def test_requiere_autenticacion(self):
         self.assertEqual(APIClient().get(URL).status_code, 401)
         self.assertEqual(APIClient().post(URL, {'nombre': 'X', 'tipo': 'Router'}, format='json').status_code, 401)
+
+
+class PruebasEdicionDispositivos(BaseDispositivos):
+    def test_editar_nombre_estado_ip_ubicacion_y_notas(self):
+        creado = self.registrar().json()['data']
+        respuesta = self.cliente.patch(f"{URL}{creado['id']}/", {
+            'nombre': 'Router Cisco Piso 3', 'estado': 'EN_MANTENIMIENTO', 'ip': '192.168.10.50',
+            'ubicacion': 'Piso 3 · Rack B', 'notas': 'Firmware 1.0.3',
+        }, format='json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        datos = respuesta.json()['data']
+        self.assertEqual((datos['nombre'], datos['estado'], datos['ip'], datos['ubicacion'], datos['notas']),
+                         ('Router Cisco Piso 3', 'EN_MANTENIMIENTO', '192.168.10.50', 'Piso 3 · Rack B', 'Firmware 1.0.3'))
+        self.assertEqual(datos['mac'], '00:1A:2B:3C:4D:10')
+        self.assertEqual(datos['tipo'], 'Router')
+
+    def test_mac_y_tipo_no_se_pueden_modificar(self):
+        creado = self.registrar().json()['data']
+        url = f"{URL}{creado['id']}/"
+        self.assertEqual(self.cliente.patch(url, {'mac': '00:1A:2B:3C:4D:99'}, format='json').status_code, 400)
+        self.assertEqual(self.cliente.patch(url, {'tipo': 'Switch'}, format='json').status_code, 400)
+        # Reenviar el mismo valor (en otro formato) no es un cambio
+        self.assertEqual(self.cliente.patch(url, {'mac': '00-1a-2b-3c-4d-10', 'estado': 'OPERATIVO'}, format='json').status_code, 200)
+        self.assertEqual(DispositivoDetalle.objects.get().direccion_mac, '00:1A:2B:3C:4D:10')
+
+    def test_rechaza_nombre_o_ip_de_otro_dispositivo(self):
+        primero = self.registrar().json()['data']
+        segundo = self.registrar(nombre='Switch Core', tipo='Switch', ip='192.168.10.12', mac='').json()['data']
+        url = f"{URL}{segundo['id']}/"
+        self.assertEqual(self.cliente.patch(url, {'nombre': primero['nombre'].upper()}, format='json').status_code, 400)
+        self.assertEqual(self.cliente.patch(url, {'ip': primero['ip']}, format='json').status_code, 400)
+        # Conservar su propio nombre e IP es válido
+        self.assertEqual(self.cliente.patch(url, {'nombre': 'Switch Core', 'ip': '192.168.10.12'}, format='json').status_code, 200)
+
+    def test_dispositivo_previo_recibe_detalle_al_editar(self):
+        previo = Dispositivo.objects.create(nombre='Router-Demo', tipo='Router', ubicacion='Laboratorio')
+        respuesta = self.cliente.patch(f"{URL}{previo.pk}/", {'estado': 'EN_OBSERVACION', 'ip': '10.0.0.1'}, format='json')
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(respuesta.json()['data']['estado'], 'EN_OBSERVACION')
+        self.assertIsNone(respuesta.json()['data']['mac'])
+
+    def test_no_permite_borrar_ni_reemplazar(self):
+        creado = self.registrar().json()['data']
+        self.assertEqual(self.cliente.delete(f"{URL}{creado['id']}/").status_code, 405)
+        self.assertEqual(self.cliente.put(f"{URL}{creado['id']}/", {'nombre': 'X'}, format='json').status_code, 405)
+        self.assertEqual(self.cliente.patch(f"{URL}999/", {'nombre': 'X'}, format='json').status_code, 404)

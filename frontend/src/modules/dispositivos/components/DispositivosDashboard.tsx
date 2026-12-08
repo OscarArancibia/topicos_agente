@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispositivos } from '../hooks/useDispositivos';
 import { FormularioDispositivo } from './FormularioDispositivo';
 import { FiltrosDispositivos } from './FiltrosDispositivos';
 import { TablaDispositivos } from './TablaDispositivos';
+import { EditarDispositivo } from './EditarDispositivo';
+import { DispositivoInventario } from '../types/dispositivos.types';
 import { IconoVolver } from './IconosDispositivos';
 import '@/shared/styles/tema-claro.css';
 import '../styles/dispositivos.css';
 
 export function DispositivosDashboard() {
   const datos = useDispositivos();
+  const [seleccionado, cambiarSeleccionado] = useState<DispositivoInventario | null>(null);
   return <div className="tema-claro dispositivos-pagina">
     <header className="tc-cabecera">
       <div>
@@ -24,8 +28,10 @@ export function DispositivosDashboard() {
         <FiltrosDispositivos filtros={datos.filtros} opciones={datos.opciones} actualizar={datos.actualizarFiltros} />
         {datos.error
           ? <p className="tc-alerta" role="alert">{datos.error}</p>
-          : <TablaDispositivos dispositivos={datos.dispositivos} cargando={datos.cargando} />}
+          : <TablaDispositivos dispositivos={datos.dispositivos} cargando={datos.cargando} onSeleccionar={cambiarSeleccionado} />}
       </section>
     </div>
+    {seleccionado && <EditarDispositivo dispositivo={seleccionado} opciones={datos.opciones}
+      onGuardar={datos.editar} onCerrar={() => cambiarSeleccionado(null)} />}
   </div>;
 }
