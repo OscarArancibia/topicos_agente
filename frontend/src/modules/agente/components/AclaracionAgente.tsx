@@ -9,13 +9,15 @@ export function AclaracionAgente({ mensaje, onElegir }: Props) {
   return (
     <article className="agente-tarjeta">
       <p className="agente-respuesta">{mensaje.texto}</p>
-      <div className="agente-opciones" role="group" aria-label="Elige un tema">
-        {mensaje.opciones.map(opcion => (
-          <button key={opcion} type="button" className="agente-opcion" onClick={() => onElegir(opcion)}>
-            {opcion}
-          </button>
-        ))}
-      </div>
+      {mensaje.opciones.length > 0 && (
+        <div className="agente-opciones" role="group" aria-label="Elige un tema">
+          {mensaje.opciones.map(opcion => (
+            <button key={opcion} type="button" className="agente-opcion" onClick={() => onElegir(opcion)}>
+              {opcion}
+            </button>
+          ))}
+        </div>
+      )}
     </article>
   );
 }

@@ -7,3 +7,7 @@ export const IconoCandado = () => (
 export const IconoEnviar = () => (
   <svg {...base} width={18} height={18}><path d="M4 4l16 8-16 8 3-8-3-8z" /><path d="M7 12h13" /></svg>
 );
+
+export const IconoInfo = () => (
+  <svg {...base} width={14} height={14}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
+);

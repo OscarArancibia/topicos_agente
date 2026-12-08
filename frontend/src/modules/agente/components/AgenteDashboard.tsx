@@ -28,7 +28,7 @@ export function AgenteDashboard() {
         </header>
 
         <SugerenciasConsulta sugerencias={datos.sugerencias} onElegir={usarSugerencia} />
-        <HiloConversacion mensajes={datos.mensajes} onElegirOpcion={opcion => datos.enviar(opcion)} />
+        <HiloConversacion mensajes={datos.mensajes} onElegirOpcion={datos.responderAclaracion} />
         <FormularioConsulta
           valor={datos.borrador}
           onCambiar={datos.setBorrador}

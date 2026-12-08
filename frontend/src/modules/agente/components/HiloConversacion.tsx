@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { Mensaje } from '../types/agente.types';
+import { Mensaje, MensajeAclaracion } from '../types/agente.types';
 import { RespuestaAgente } from './RespuestaAgente';
 import { AclaracionAgente } from './AclaracionAgente';
 
 interface Props {
   mensajes: Mensaje[];
-  onElegirOpcion: (opcion: string) => void;
+  onElegirOpcion: (mensaje: MensajeAclaracion, opcion: string) => void;
 }
 
 export function HiloConversacion({ mensajes, onElegirOpcion }: Props) {
@@ -30,7 +30,7 @@ export function HiloConversacion({ mensajes, onElegirOpcion }: Props) {
           );
         }
         return mensaje.tipo === 'aclaracion'
-          ? <AclaracionAgente key={mensaje.id} mensaje={mensaje} onElegir={onElegirOpcion} />
+          ? <AclaracionAgente key={mensaje.id} mensaje={mensaje} onElegir={opcion => onElegirOpcion(mensaje, opcion)} />
           : <RespuestaAgente key={mensaje.id} mensaje={mensaje} />;
       })}
       <div ref={final} />

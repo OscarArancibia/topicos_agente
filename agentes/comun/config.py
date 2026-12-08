@@ -9,6 +9,7 @@ Lee la llave y los modelos desde archivos .env. Orden de prioridad:
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,30 @@ RAIZ = Path(__file__).resolve().parent.parent
 MODELO_POR_DEFECTO = "gemini-3.7-flash"  # VERIFICAR en AI Studio que tiene cuota gratuita
 MODELO_RAPIDO_POR_DEFECTO = "gemini-3.7-flash"  # VERIFICAR en AI Studio que tiene cuota gratuita
 
+# Herramientas que el agente ReAct ejecuta como máximo en un mismo paso (variable MAX_LLAMADAS_POR_PASO).
+MAX_LLAMADAS_POR_PASO = 3
+_RANGO_LLAMADAS_POR_PASO = (1, 10)
+
+logger = logging.getLogger(__name__)
+
+
+def leer_max_llamadas_por_paso(valor: str | int | None) -> int:
+    """Entero entre 1 y 10; si falta usa MAX_LLAMADAS_POR_PASO y, si es inválido, además avisa en el log."""
+    if valor is None or str(valor).strip() == "":
+        return MAX_LLAMADAS_POR_PASO
+    minimo, maximo = _RANGO_LLAMADAS_POR_PASO
+    try:
+        numero = int(str(valor).strip())
+    except ValueError:
+        numero = None
+    if numero is None or not minimo <= numero <= maximo:
+        logger.warning(
+            "MAX_LLAMADAS_POR_PASO=%r no es un entero entre %d y %d; se usa %d.",
+            valor, minimo, maximo, MAX_LLAMADAS_POR_PASO,
+        )
+        return MAX_LLAMADAS_POR_PASO
+    return numero
+
 
 @dataclass(frozen=True)
 class Config:
@@ -31,6 +56,7 @@ class Config:
     modelo: str
     modelo_rapido: str
     pensamientos: bool = False  # PENSAMIENTOS=1 activa include_thoughts
+    max_llamadas_por_paso: int = MAX_LLAMADAS_POR_PASO  # herramientas por paso del agente ReAct
 
 
 def _leer_env(ruta: Path) -> dict[str, str]:
@@ -65,4 +91,5 @@ def cargar_config(carpeta_proyecto: str | Path | None = None) -> Config:
         modelo=valores.get("MODELO", MODELO_POR_DEFECTO),
         modelo_rapido=valores.get("MODELO_RAPIDO", MODELO_RAPIDO_POR_DEFECTO),
         pensamientos=valores.get("PENSAMIENTOS", "0").strip() == "1",
+        max_llamadas_por_paso=leer_max_llamadas_por_paso(valores.get("MAX_LLAMADAS_POR_PASO")),
     )

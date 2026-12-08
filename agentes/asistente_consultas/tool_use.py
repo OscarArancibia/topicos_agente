@@ -13,11 +13,24 @@ from datetime import date, datetime
 from typing import Any, Callable
 
 from agentes.comun.herramientas import Herramienta, RegistroHerramientas
-from agentes.comun.repositorio import RepositorioIncidentes
+from agentes.asistente_consultas.procedimientos import PROCEDIMIENTOS, procedimiento_de
+from agentes.comun.repositorio import ClasificadorIncidencias, RepositorioIncidentes
 
 ESTADOS = ["PENDIENTE_DIAGNOSTICO", "DIAGNOSTICADO", "EN_PROCESO", "RESUELTO"]
 SEVERIDADES = ["INFO", "WARNING", "ERROR", "CRITICAL"]
+CATEGORIAS = list(PROCEDIMIENTOS)
 LIMITE_MAXIMO = 100  # tope de filas por consulta, aunque el modelo pida más
+TEXTO_MINIMO, TEXTO_MAXIMO = 3, 1000  # límites del texto que se envía al clasificador
+
+
+def validar_texto_incidencia(valor: Any) -> str:
+    """Texto apto para el clasificador: sin espacios sobrantes y dentro de los límites."""
+    texto = " ".join(str(valor or "").split())
+    if len(texto) < TEXTO_MINIMO:
+        raise ErrorArgumento("Falta 'texto': la descripción de la incidencia que se va a clasificar.")
+    if len(texto) > TEXTO_MAXIMO:
+        raise ErrorArgumento(f"'texto' no puede superar {TEXTO_MAXIMO} caracteres.")
+    return texto
 
 
 class ErrorArgumento(ValueError):
@@ -96,8 +109,18 @@ def _opcion(valor: Any, nombre: str, validos: list[str]) -> str | None:
 # ---------------------------------------------------------------------- #
 # Contratos: lo que lee el modelo
 # ---------------------------------------------------------------------- #
-def crear_registro(repositorio: RepositorioIncidentes) -> RegistroHerramientas:
-    """Arma el catálogo de herramientas sobre un repositorio (real o de prueba)."""
+def crear_registro(
+    repositorio: RepositorioIncidentes,
+    clasificador: ClasificadorIncidencias | None = None,
+    incluir_logs: bool = True,
+) -> RegistroHerramientas:
+    """Arma el catálogo de herramientas sobre un repositorio (real o de prueba).
+
+    Si se pasa el clasificador del primer parcial, se agrega `clasificar_incidencia`.
+    `procedimiento_recomendado` siempre está: lee el manual de procedimientos.
+    Con `incluir_logs=False` no se registra `consultar_logs` (usuarios sin rol ADMIN):
+    el modelo no la ve y, si la pide igual, el registro responde con un error controlado.
+    """
 
     def contar_tickets(
         estado: Any = None, ubicacion: Any = None, desde: Any = None, hasta: Any = None
@@ -144,12 +167,18 @@ def crear_registro(repositorio: RepositorioIncidentes) -> RegistroHerramientas:
             limite=_entero(limite, "limite", 50),
         )
 
+    def procedimiento_recomendado(categoria: Any = None) -> dict:
+        """Busca el procedimiento documentado de una categoría."""
+        valor = _opcion(categoria, "categoria", CATEGORIAS)
+        if valor is None:
+            raise ErrorArgumento(f"Falta 'categoria'. Valores válidos: {', '.join(CATEGORIAS)}.")
+        return {"categoria": valor, **procedimiento_de(valor)}
+
     texto_limite = {
         "type": "integer",
         "description": f"Máximo de filas a devolver (1 a {LIMITE_MAXIMO}). Opcional.",
     }
-    return RegistroHerramientas(
-        [
+    herramientas = [
             Herramienta(
                 nombre="contar_tickets",
                 descripcion=(
@@ -250,5 +279,50 @@ def crear_registro(repositorio: RepositorioIncidentes) -> RegistroHerramientas:
                 },
                 requeridos=[],
             ),
-        ]
-    )
+            Herramienta(
+                nombre="procedimiento_recomendado",
+                descripcion=(
+                    "Devuelve el procedimiento documentado del manual de la mesa de ayuda para una "
+                    "categoría de incidencia (sección, pasos, cuándo escalar y prioridad sugerida). "
+                    "Úsala después de clasificar una incidencia para recomendar qué hacer."
+                ),
+                funcion=procedimiento_recomendado,
+                parametros={
+                    "categoria": {
+                        "type": "string",
+                        "enum": CATEGORIAS,
+                        "description": "Categoría devuelta por el clasificador.",
+                    },
+                },
+                requeridos=["categoria"],
+            ),
+    ]
+
+    if not incluir_logs:
+        herramientas = [h for h in herramientas if h.nombre != "consultar_logs"]
+
+    if clasificador is not None:
+        def clasificar_incidencia(texto: Any = None) -> dict:
+            """Valida el texto y lo clasifica con el modelo del primer parcial."""
+            return clasificador.clasificar_incidencia(validar_texto_incidencia(texto))
+
+        herramientas.append(
+            Herramienta(
+                nombre="clasificar_incidencia",
+                descripcion=(
+                    "Clasifica la descripción de una incidencia de red con el modelo entrenado de la "
+                    "aplicación (regresión logística / Naive Bayes sobre TF-IDF). Devuelve la categoría, "
+                    "su probabilidad y la relevancia del texto (si el modelo reconoce términos de redes)."
+                ),
+                funcion=clasificar_incidencia,
+                parametros={
+                    "texto": {
+                        "type": "string",
+                        "description": "Descripción del síntoma tal como la escribió el usuario.",
+                    },
+                },
+                requeridos=["texto"],
+            )
+        )
+
+    return RegistroHerramientas(herramientas)

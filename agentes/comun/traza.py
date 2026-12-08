@@ -19,9 +19,23 @@ from rich.rule import Rule
 class Traza:
     """Imprime los eventos de un agente con un formato uniforme."""
 
+    # Tope de caracteres que se guardan por texto en el registro estructurado.
+    LIMITE_REGISTRO = 4000
+
     def __init__(self, activa: bool = True) -> None:
         self.activa = activa
         self.consola = Console()
+        # Registro estructurado de la ejecución (se guarda aunque la consola esté apagada):
+        # sirve para reproducir una demostración (ruta, herramientas, resultados y errores).
+        self.eventos: list[dict] = []
+
+    def evento(self, clase: str, /, **datos: Any) -> None:
+        """Agrega un evento al registro estructurado (no imprime nada)."""
+        limpio = {
+            clave: (valor[: self.LIMITE_REGISTRO] if isinstance(valor, str) else valor)
+            for clave, valor in datos.items()
+        }
+        self.eventos.append({"evento": clase, **limpio})
 
     def _imprimir(self, *args: Any, **kwargs: Any) -> None:
         if self.activa:
@@ -37,20 +51,24 @@ class Traza:
 
     def entrada(self, texto: str) -> None:
         """Lo que pidió el usuario."""
+        self.evento("entrada", texto=texto)
         self._imprimir(f"[bold white]👤 Usuario:[/bold white] {escape(texto)}")
 
     def pensamiento(self, texto: str) -> None:
         """Resumen del razonamiento del modelo."""
         if texto:
+            self.evento("pensamiento", texto=texto)
             self._imprimir(f"[italic magenta]💭 Pensamiento:[/italic magenta] [dim]{escape(texto)}[/dim]")
 
     def accion(self, nombre: str, entrada: Any = None) -> None:
         """Herramienta (o código) que el modelo decidió ejecutar."""
+        self.evento("herramienta", nombre=nombre, argumentos=entrada)
         detalle = "" if entrada is None else json.dumps(entrada, ensure_ascii=False, default=str)
         self._imprimir(f"[bold yellow]🔧 Acción:[/bold yellow] {escape(nombre)} [dim]{escape(detalle)}[/dim]")
 
     def observacion(self, texto: str, es_error: bool = False, limite: int = 600) -> None:
         """Resultado que devolvió la herramienta."""
+        self.evento("error_herramienta" if es_error else "resultado", texto=texto)
         recorte = escape(texto if len(texto) <= limite else texto[:limite] + " …")
         if es_error:
             self._imprimir(f"[bold red]⚠️  Observación (error):[/bold red] {recorte}")
@@ -69,6 +87,7 @@ class Traza:
 
     def respuesta(self, texto: str, titulo: str = "Respuesta final") -> None:
         """Respuesta final del agente (acepta Markdown)."""
+        self.evento("respuesta", titulo=titulo, texto=texto)
         self._imprimir(Panel(Markdown(texto), title=titulo, border_style="green"))
 
     def uso(self, uso: Any) -> None:

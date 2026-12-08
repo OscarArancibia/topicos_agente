@@ -14,7 +14,8 @@ from typing import Any
 from google.genai import types
 
 from agentes.comun.cliente import llamadas_de, pensamientos_de, texto_de
-from agentes.comun.herramientas import RegistroHerramientas
+from agentes.comun.config import MAX_LLAMADAS_POR_PASO
+from agentes.comun.herramientas import RegistroHerramientas, resultado_herramienta
 from agentes.comun.traza import Traza
 
 SISTEMA = """Eres el asistente de consultas de una mesa de ayuda de redes. Respondes preguntas sobre
@@ -35,6 +36,10 @@ por alcanzar el tope de pasos. Con la bitácora que recibes (y nada más), escri
 ## Limitaciones (qué faltó consultar)
 No inventes datos que no aparezcan en la bitácora."""
 
+MENSAJE_LIMITE_LLAMADAS = (
+    "Límite de llamadas por paso alcanzado. Vuelve a pedir esta herramienta en el siguiente paso si la necesitas."
+)
+
 
 @dataclass
 class Paso:
@@ -44,6 +49,7 @@ class Paso:
     pensamiento: str  # puede venir vacío: Gemini no siempre muestra su razonamiento
     acciones: list[dict] = field(default_factory=list)  # {"herramienta": str, "entrada": dict}
     observaciones: list[dict] = field(default_factory=list)  # {"texto": str, "es_error": bool}
+    omitidas: list[dict] = field(default_factory=list)  # llamadas que superaron el tope: {"herramienta", "entrada"}
 
     def a_markdown(self) -> str:
         """Texto del paso para la bitácora (y para el cierre cuando se acaba el tope)."""
@@ -52,6 +58,8 @@ class Paso:
             etiqueta = "Observación (error)" if observacion["es_error"] else "Observación"
             partes.append(f"**Acción:** `{accion['herramienta']}({accion['entrada']})`")
             partes.append(f"**{etiqueta}:**\n```\n{observacion['texto']}\n```")
+        for omitida in self.omitidas:
+            partes.append(f"**Acción no ejecutada (límite por paso):** `{omitida['herramienta']}({omitida['entrada']})`")
         return "\n\n".join(partes)
 
 
@@ -62,6 +70,7 @@ class Resultado:
     respuesta: str
     pasos: list[Paso]
     completa: bool
+    llamadas_omitidas: int = 0  # llamadas a herramientas que no se ejecutaron por el tope por paso
 
 
 def _contenido_del_modelo(respuesta: Any) -> types.Content:
@@ -75,22 +84,45 @@ def _contenido_del_modelo(respuesta: Any) -> types.Content:
 class AgenteReAct:
     """Responde una pregunta en un bucle Pensamiento -> Acción -> Observación con tope de pasos."""
 
-    def __init__(self, cliente: Any, registro: RegistroHerramientas, traza: Traza, max_pasos: int = 8) -> None:
-        """Recibe el cliente LLM, las herramientas, la traza y el tope de pasos."""
+    def __init__(
+        self,
+        cliente: Any,
+        registro: RegistroHerramientas,
+        traza: Traza,
+        max_pasos: int = 8,
+        sistema: str = SISTEMA,
+        max_llamadas_por_paso: int | None = None,
+    ) -> None:
+        """Recibe el cliente LLM, las herramientas, la traza, el tope de pasos y el prompt de sistema.
+
+        `max_llamadas_por_paso`: herramientas que se ejecutan como máximo en un mismo turno. Si no
+        se indica, se toma de `cliente.config` (MAX_LLAMADAS_POR_PASO en agentes/.env) o vale 3.
+        """
         self.cliente = cliente
         self.registro = registro
         self.traza = traza
         self.max_pasos = max_pasos
+        self.sistema = sistema
+        if max_llamadas_por_paso is None:
+            config = getattr(cliente, "config", None)
+            max_llamadas_por_paso = getattr(config, "max_llamadas_por_paso", MAX_LLAMADAS_POR_PASO)
+        self.max_llamadas_por_paso = max_llamadas_por_paso
 
-    def investigar(self, pregunta: str) -> Resultado:
-        """Corre el bucle ReAct hasta que el modelo responda o se alcance `max_pasos`."""
+    def investigar(self, pregunta: str, contexto: str | None = None) -> Resultado:
+        """Corre el bucle ReAct hasta que el modelo responda o se alcance `max_pasos`.
+
+        `contexto` (opcional) se agrega al primer mensaje: por ejemplo, el resultado
+        del clasificador que el especialista debe usar como punto de partida.
+        """
         self.traza.entrada(pregunta)
-        mensajes: list[types.Content] = [types.Content(role="user", parts=[types.Part(text=pregunta)])]
+        texto = pregunta if not contexto else f"{pregunta}\n\n{contexto}"
+        mensajes: list[types.Content] = [types.Content(role="user", parts=[types.Part(text=texto)])]
         pasos: list[Paso] = []
+        omitidas = 0
 
         for numero in range(1, self.max_pasos + 1):
             self.traza.seccion(f"Paso {numero}")
-            respuesta = self.cliente.completar(mensajes, sistema=SISTEMA, herramientas=self.registro.a_api())
+            respuesta = self.cliente.completar(mensajes, sistema=self.sistema, herramientas=self.registro.a_api())
             # El historial solo crece: el turno del modelo va tal cual.
             mensajes.append(_contenido_del_modelo(respuesta))
 
@@ -101,12 +133,15 @@ class AgenteReAct:
             # Criterio de parada: el modelo ya no pide acciones, entonces esto es su respuesta.
             llamadas = llamadas_de(respuesta)
             if not llamadas:
-                return Resultado(texto_de(respuesta), pasos, completa=True)
+                return Resultado(texto_de(respuesta), pasos, completa=True, llamadas_omitidas=omitidas)
 
-            # 2. Acción y 3. Observación (todas las del turno vuelven en un solo mensaje user)
+            # 2. Acción y 3. Observación (todas las del turno vuelven en un solo mensaje user).
+            # Solo se ejecutan las primeras N; el resto recibe igual su function_response (Gemini
+            # exige una por cada function_call) con un error controlado.
+            ejecutar, excedentes = llamadas[:self.max_llamadas_por_paso], llamadas[self.max_llamadas_por_paso:]
             paso = Paso(numero, pensamiento)
             resultados: list[types.Part] = []
-            for llamada in llamadas:
+            for llamada in ejecutar:
                 entrada = dict(llamada.args or {})
                 self.traza.accion(llamada.name, entrada)
                 parte = self.registro.resolver(llamada)
@@ -117,11 +152,21 @@ class AgenteReAct:
                 paso.acciones.append({"herramienta": llamada.name, "entrada": entrada})
                 paso.observaciones.append({"texto": texto, "es_error": es_error})
                 resultados.append(parte)
+            for llamada in excedentes:
+                entrada = dict(llamada.args or {})
+                self.traza.evento("llamada_omitida", nombre=llamada.name, argumentos=entrada,
+                                  limite=self.max_llamadas_por_paso)
+                paso.omitidas.append({"herramienta": llamada.name, "entrada": entrada})
+                resultados.append(resultado_herramienta(
+                    llamada.name, MENSAJE_LIMITE_LLAMADAS, es_error=True, id_llamada=getattr(llamada, "id", None)))
+            omitidas += len(excedentes)
             mensajes.append(types.Content(role="user", parts=resultados))
             pasos.append(paso)
 
         # Tope alcanzado sin respuesta: cerrar con lo averiguado, sin más herramientas.
-        return self._cerrar_incompleta(pregunta, pasos)
+        resultado = self._cerrar_incompleta(pregunta, pasos)
+        resultado.llamadas_omitidas = omitidas
+        return resultado
 
     def _cerrar_incompleta(self, pregunta: str, pasos: list[Paso]) -> Resultado:
         """Pide un resumen honesto a partir de la bitácora cuando el bucle llega al tope."""

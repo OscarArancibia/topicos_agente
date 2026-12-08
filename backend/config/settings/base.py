@@ -22,6 +22,10 @@ try:
 except ImportError:
     pass
 
+# Permite apuntar a otro pipeline (por ejemplo, uno inexistente para demostrar el fallo del servicio).
+if os.environ.get('NLP_PIPELINE_PATH'):
+    NLP_PIPELINE_PATH = Path(os.environ['NLP_PIPELINE_PATH'])
+
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'insecure-development-secret-key-change-me')
 
 ALLOWED_HOSTS = ['*']
@@ -49,6 +53,7 @@ BUSINESS_MODULES = [
     'modules.logs.apps.LogsConfig',
     'modules.tickets.apps.TicketsConfig',
     'modules.reports.apps.ReportsConfig',
+    'modules.asistente.apps.AsistenteConfig',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + BUSINESS_MODULES

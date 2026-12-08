@@ -81,4 +81,29 @@ class RepositorioIncidentes(Protocol):
         ...
 
 
-# La implementación real vive en backend/modules/asistente/adaptador.py (se hace después).
+class ServicioNoDisponible(RuntimeError):
+    """El servicio de predicción (clasificador del primer parcial) no pudo responder."""
+
+
+class ClasificadorIncidencias(Protocol):
+    """El servicio de predicción del primer parcial: clasifica la descripción de una incidencia.
+
+    El backend lo implementa con el pipeline entrenado (scikit-learn) del módulo NLP.
+    """
+
+    def clasificar_incidencia(self, texto: str) -> dict:
+        """Clasifica el texto con el modelo real y devuelve un dict con las claves:
+
+        - `categoria`: una de CONGESTION_WIFI, FALLO_DHCP, FUNCIONAMIENTO_NORMAL,
+          LATENCIA_ALTA, RIESGO_SEGURIDAD_DNS o SENAL_DEBIL.
+        - `probabilidad`: probabilidad de esa categoría (0 a 1).
+        - `tiempo_inferencia_ms`: duración de la predicción.
+        - `relevancia`: {`nivel`: adecuada | baja_confianza | sin_relacion,
+          `terminos_reconocidos`: int, `mensaje`: str | None}.
+
+        Lanza `ServicioNoDisponible` si el modelo no se puede cargar o falla.
+        """
+        ...
+
+
+# Las implementaciones reales viven en backend/modules/asistente/adaptador.py.
