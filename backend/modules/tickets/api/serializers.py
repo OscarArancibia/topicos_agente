@@ -1,13 +1,95 @@
 from rest_framework import serializers
-from modules.tickets.domain.models import Dispositivo, Ticket, Usuario
+import re
+from modules.tickets.domain.models import (
+    Dispositivo, DispositivoDetalle, DispositivoEstado, Ticket, TIPOS_DISPOSITIVO, Usuario,
+)
 
 DESCRIPCION_MIN = 10
 DESCRIPCION_MAX = 2000
 
+MAC_PATRON = re.compile(r'^[0-9A-F]{2}([:-]?)[0-9A-F]{2}(\1[0-9A-F]{2}){4}$')
+
+
+def _detalle(dispositivo):
+    """Detalle de inventario o None para dispositivos registrados antes de existir la tabla."""
+    try:
+        return dispositivo.detalle
+    except DispositivoDetalle.DoesNotExist:
+        return None
+
+
 class DispositivoSerializer(serializers.ModelSerializer):
+    """Lectura del catálogo: datos base más el detalle de inventario si existe."""
+    ip = serializers.SerializerMethodField()
+    mac = serializers.SerializerMethodField()
+    estado = serializers.SerializerMethodField()
+    notas = serializers.SerializerMethodField()
+    fechaRegistro = serializers.SerializerMethodField()
+
     class Meta:
         model = Dispositivo
-        fields = ['id', 'nombre', 'tipo', 'ubicacion']
+        fields = ['id', 'nombre', 'tipo', 'ubicacion', 'ip', 'mac', 'estado', 'notas', 'fechaRegistro']
+
+    def get_ip(self, obj):
+        detalle = _detalle(obj)
+        return detalle.direccion_ip if detalle else None
+
+    def get_mac(self, obj):
+        detalle = _detalle(obj)
+        return detalle.direccion_mac if detalle else None
+
+    def get_estado(self, obj):
+        detalle = _detalle(obj)
+        return detalle.estado if detalle else None
+
+    def get_notas(self, obj):
+        detalle = _detalle(obj)
+        return detalle.notas if detalle else ''
+
+    def get_fechaRegistro(self, obj):
+        detalle = _detalle(obj)
+        return serializers.DateTimeField().to_representation(detalle.fecha_registro) if detalle else None
+
+
+class RegistroDispositivoSerializer(serializers.Serializer):
+    """Entrada del alta de un dispositivo desde el inventario."""
+    nombre = serializers.CharField(max_length=100, trim_whitespace=True)
+    tipo = serializers.ChoiceField(choices=TIPOS_DISPOSITIVO)
+    estado = serializers.ChoiceField(choices=DispositivoEstado.choices, default=DispositivoEstado.OPERATIVO)
+    ip = serializers.IPAddressField(required=False, allow_null=True, allow_blank=True)
+    mac = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=17)
+    ubicacion = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=100)
+    notas = serializers.CharField(required=False, allow_blank=True, max_length=1000, default='')
+
+    def validate_nombre(self, value: str) -> str:
+        if Dispositivo.objects.filter(nombre__iexact=value).exists():
+            raise serializers.ValidationError('Ya existe un dispositivo con ese nombre.')
+        return value
+
+    def validate_ip(self, value):
+        if not value:
+            return None
+        if DispositivoDetalle.objects.filter(direccion_ip=value).exists():
+            raise serializers.ValidationError('La dirección IP ya está asignada a otro dispositivo.')
+        return value
+
+    def validate_mac(self, value):
+        if not value or not value.strip():
+            return None
+        limpio = value.strip().upper()
+        if not MAC_PATRON.match(limpio):
+            raise serializers.ValidationError('Formato de MAC inválido. Usa 00:1A:2B:3C:4D:5E.')
+        hexadecimal = re.sub(r'[^0-9A-F]', '', limpio)
+        normalizada = ':'.join(hexadecimal[i:i + 2] for i in range(0, 12, 2))
+        if DispositivoDetalle.objects.filter(direccion_mac=normalizada).exists():
+            raise serializers.ValidationError('La dirección MAC ya está registrada en otro dispositivo.')
+        return normalizada
+
+    def validate_ubicacion(self, value):
+        return value.strip() or None if value else None
+
+    def validate_notas(self, value: str) -> str:
+        return value.strip()
 
 class TicketSerializer(serializers.ModelSerializer):
     dispositivoId = serializers.PrimaryKeyRelatedField(source='dispositivo', queryset=Dispositivo.objects.all())

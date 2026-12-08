@@ -44,6 +44,37 @@ class Dispositivo(models.Model):
     def __str__(self):
         return self.nombre
 
+class DispositivoEstado(models.TextChoices):
+    OPERATIVO = 'OPERATIVO', 'Operativo'
+    EN_OBSERVACION = 'EN_OBSERVACION', 'En observación'
+    EN_MANTENIMIENTO = 'EN_MANTENIMIENTO', 'En mantenimiento'
+
+# Tipos estándar del inventario; los registros previos pueden tener otros valores libres.
+TIPOS_DISPOSITIVO = ['Router', 'Switch', 'Access Point (WiFi)', 'Servidor DNS / DHCP', 'Firewall / Gateway']
+
+class DispositivoDetalle(models.Model):
+    """
+    Datos de inventario del dispositivo (IP, MAC, estado y notas).
+    Vive en una tabla propia administrada por migraciones para no alterar la tabla
+    dispositivos de Supabase. Sin restricción física de clave foránea: la tabla
+    dispositivos puede crearse después (comando preparar_base).
+    """
+    dispositivo = models.OneToOneField(
+        Dispositivo, on_delete=models.DO_NOTHING, primary_key=True, db_constraint=False,
+        db_column='dispositivo_id', related_name='detalle',
+    )
+    direccion_ip = models.GenericIPAddressField(null=True, blank=True, unique=True)
+    direccion_mac = models.CharField(max_length=17, null=True, blank=True, unique=True)
+    estado = models.CharField(max_length=20, choices=DispositivoEstado.choices, default=DispositivoEstado.OPERATIVO)
+    notas = models.TextField(blank=True, default='')
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'dispositivos_detalle'
+
+    def __str__(self):
+        return f"Detalle de {self.dispositivo_id}"
+
 class Ticket(models.Model):
     """
     Incidente de red reportado en lenguaje natural y asociado a un dispositivo.

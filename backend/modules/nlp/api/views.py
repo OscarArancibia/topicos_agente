@@ -10,6 +10,7 @@ from django.conf import settings
 from src.nlp.explicacion import explicar_pipeline_entrenado
 from modules.nlp.services.nlp_service import NlpService
 from modules.nlp.services.consulta_modelo import consultar_metricas, consultar_estado
+from modules.nlp.services.relevancia import evaluar_relevancia
 
 
 class MetricasModeloView(APIView):
@@ -62,4 +63,5 @@ class PredecirTextoView(APIView):
             pasos = explicar_pipeline_entrenado(pipeline, texto)
         except Exception as error:
             raise ModeloNoDisponible('No se pudo obtener el desglose del pipeline configurado.') from error
-        return Response({'success': True, 'data': {**diagnostico, 'preprocesamiento': pasos}})
+        relevancia = evaluar_relevancia(diagnostico['probabilidad'], pasos.get('caracteristicas_tfidf', []))
+        return Response({'success': True, 'data': {**diagnostico, 'preprocesamiento': pasos, 'relevancia': relevancia}})

@@ -1,11 +1,14 @@
-from rest_framework.generics import ListAPIView, ListCreateAPIView
+from django.db.models import Q
+from rest_framework.generics import ListCreateAPIView
+from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from core.pagination import PageSizePagination
-from modules.tickets.domain.models import Dispositivo, Ticket
+from modules.tickets.domain.models import Dispositivo, DispositivoEstado, Ticket, TIPOS_DISPOSITIVO
 from modules.tickets.api.filters import filter_tickets
-from modules.tickets.api.serializers import DispositivoSerializer, TicketSerializer
+from modules.tickets.api.serializers import DispositivoSerializer, RegistroDispositivoSerializer, TicketSerializer
+from modules.tickets.services.dispositivo_service import registrar_dispositivo
 from modules.tickets.services.usuario_service import resolver_usuario_negocio
 
 class TicketListCreateView(ListCreateAPIView):
@@ -28,9 +31,51 @@ class TicketListCreateView(ListCreateAPIView):
         serializer.save(usuario=usuario)
         return Response({"success": True, "data": serializer.data}, status=status.HTTP_201_CREATED)
 
-class DispositivoListView(ListAPIView):
-    """Catálogo de dispositivos de red para asociar a los tickets."""
+class DispositivoListCreateView(ListCreateAPIView):
+    """
+    GET  -> catálogo de dispositivos (sin paginar, lo usa también el formulario de tickets).
+            Filtros opcionales: busqueda (nombre, IP o ubicación), tipo y estado.
+    POST -> registra un dispositivo con su detalle de inventario.
+    """
     serializer_class = DispositivoSerializer
     permission_classes = [IsAuthenticated]
     pagination_class = None
-    queryset = Dispositivo.objects.order_by('nombre')
+
+    def get_queryset(self):
+        queryset = Dispositivo.objects.select_related('detalle').order_by('nombre')
+        params = self.request.query_params
+        busqueda = params.get('busqueda', '').strip()
+        if busqueda:
+            queryset = queryset.filter(
+                Q(nombre__icontains=busqueda) | Q(ubicacion__icontains=busqueda) | Q(detalle__direccion_ip__icontains=busqueda)
+            )
+        if params.get('tipo'):
+            queryset = queryset.filter(tipo=params['tipo'])
+        if params.get('estado'):
+            queryset = queryset.filter(detalle__estado=params['estado'])
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        entrada = RegistroDispositivoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        dispositivo = registrar_dispositivo(
+            nombre=datos['nombre'], tipo=datos['tipo'], ubicacion=datos.get('ubicacion'),
+            estado=datos['estado'], direccion_ip=datos.get('ip'), direccion_mac=datos.get('mac'),
+            notas=datos.get('notas', ''),
+        )
+        return Response({"success": True, "data": DispositivoSerializer(dispositivo).data}, status=status.HTTP_201_CREATED)
+
+
+class DispositivoOpcionesView(APIView):
+    """Valores válidos para el formulario y los filtros del inventario."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        existentes = Dispositivo.objects.exclude(tipo__isnull=True).exclude(tipo='').values_list('tipo', flat=True).distinct()
+        tipos = TIPOS_DISPOSITIVO + sorted(set(existentes) - set(TIPOS_DISPOSITIVO))
+        return Response({
+            'tipos': tipos,
+            'tiposRegistro': TIPOS_DISPOSITIVO,
+            'estados': [{'valor': valor, 'etiqueta': etiqueta} for valor, etiqueta in DispositivoEstado.choices],
+        })

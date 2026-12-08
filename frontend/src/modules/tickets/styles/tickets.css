@@ -1,6 +1,10 @@
 /* Gestión de tickets: tema claro (tokens --tc-* de shared/styles/tema-claro.css). */
 .tickets-pagina { padding-inline: max(var(--tc-margen), calc((100% - 1360px) / 2)); }
 .tickets-pagina > .tc-cabecera p { max-width: 64ch; }
+.tickets-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.tickets-acciones a.tc-boton { text-decoration: none; }
+.tickets-enlace { color: var(--tc-primario); font-weight: 600; }
+.tickets-enlace:hover { text-decoration: underline; }
 
 /* Formulario (4 columnas) + historial (8 columnas) */
 .tickets-columnas { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px; align-items: start; }
@@ -47,6 +51,7 @@
 @media (max-width: 599px) {
   .tickets-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tickets-filtro-categoria, .tickets-limpiar { grid-column: span 2; }
-  .tickets-pagina > .tc-cabecera > .tc-boton { width: 100%; justify-content: center; }
+  .tickets-acciones { width: 100%; }
+  .tickets-acciones > .tc-boton { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .tickets-girando { animation: none; } }

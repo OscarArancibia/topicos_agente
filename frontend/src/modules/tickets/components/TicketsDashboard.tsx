@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useTickets } from '../hooks/useTickets';
 import { TicketForm } from './TicketForm';
 import { FiltrosTickets } from './FiltrosTickets';
@@ -22,9 +23,16 @@ export function TicketsDashboard() {
         <h1 className="tc-titulo">Gestión de Tickets e Incidentes</h1>
         <p className="tc-texto-sec">Registra fallas en lenguaje natural para clasificación automática y consulta el historial en tiempo real.</p>
       </div>
-      <button type="button" className="tc-boton" disabled={datos.loading} onClick={datos.refresh}>
-        <IconoRefrescar girando={datos.loading} />{datos.loading ? 'Actualizando…' : 'Refrescar'}
-      </button>
+      <div className="tickets-acciones">
+        <Link to="/dispositivos" className="tc-boton">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+            aria-hidden="true" style={{ color: 'var(--tc-primario)' }}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>
+          Registrar dispositivo
+        </Link>
+        <button type="button" className="tc-boton" disabled={datos.loading} onClick={datos.refresh}>
+          <IconoRefrescar girando={datos.loading} />{datos.loading ? 'Actualizando…' : 'Refrescar'}
+        </button>
+      </div>
     </header>
     <div className="tickets-columnas">
       <TicketForm dispositivos={datos.dispositivos} onSubmit={datos.createTicket} />

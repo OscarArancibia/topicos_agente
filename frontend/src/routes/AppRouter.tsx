@@ -10,6 +10,7 @@ import { StaticReports } from '@/modules/reports/components/StaticReports';
 import { VoiceReport } from '@/modules/reports/components/VoiceReport';
 import { VisualDashboard } from '@/modules/reports/components/VisualDashboard';
 import { AgenteDashboard } from '@/modules/agente/components/AgenteDashboard';
+import { DispositivosDashboard } from '@/modules/dispositivos/components/DispositivosDashboard';
 
 export const AppRouter: React.FC = () => {
   return (
@@ -22,6 +23,15 @@ export const AppRouter: React.FC = () => {
         element={
           <ProtectedRoute>
             <TicketsDashboard />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/dispositivos"
+        element={
+          <ProtectedRoute>
+            <DispositivosDashboard />
           </ProtectedRoute>
         }
       />

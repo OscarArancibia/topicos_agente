@@ -45,6 +45,11 @@
 .nlp-etapa-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .nlp-categoria { display: flex; flex-direction: column; gap: 4px; padding: 16px; background: var(--tc-primario-cont); border: 1px solid var(--tc-primario); border-radius: var(--tc-radio); }
+.nlp-categoria-dudosa { background: var(--tc-aviso-fondo); border-color: #fcd34d; }
+.nlp-categoria-descartada { background: var(--tc-contenedor); border-color: var(--tc-borde); border-style: dashed; }
+.nlp-categoria-descartada .nlp-categoria-valor { color: var(--tc-texto-sec); }
+.nlp-relevancia { align-items: flex-start; font-size: 13px; line-height: 19px; }
+.nlp-relevancia svg { flex-shrink: 0; margin-top: 1px; }
 .nlp-categoria .tc-etiqueta { color: var(--tc-texto); text-transform: uppercase; letter-spacing: .04em; }
 .nlp-categoria-valor, .nlp-cifra { font-family: var(--tc-fuente-titulo); font-size: 22px; line-height: 28px; overflow-wrap: anywhere; }
 .nlp-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

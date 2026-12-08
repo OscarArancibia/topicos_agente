@@ -130,3 +130,38 @@ class PruebasDiagnostico(SimpleTestCase):
         cargar_pipeline.cache_clear()
         with self.assertRaises(ModeloNoDisponible):
             cargar_pipeline('modelo-inexistente.joblib')
+
+
+class PruebasRelevancia(SimpleTestCase):
+    """El clasificador siempre devuelve una categoría; la relevancia indica si es fiable."""
+
+    def test_sin_terminos_del_vocabulario_es_sin_relacion(self):
+        from modules.nlp.services.relevancia import evaluar_relevancia
+        resultado = evaluar_relevancia(0.262, [])
+        self.assertEqual(resultado['nivel'], 'sin_relacion')
+        self.assertEqual(resultado['terminos_reconocidos'], 0)
+        self.assertIn('no parece describir un incidente de red', resultado['mensaje'])
+
+    def test_probabilidad_baja_es_poco_concluyente(self):
+        from modules.nlp.services.relevancia import evaluar_relevancia
+        resultado = evaluar_relevancia(0.25, [{'termino': 'red', 'peso': 0.7}])
+        self.assertEqual(resultado['nivel'], 'baja_confianza')
+        self.assertIsNotNone(resultado['mensaje'])
+
+    def test_texto_de_red_reconocido_es_adecuado(self):
+        from modules.nlp.services.relevancia import evaluar_relevancia
+        resultado = evaluar_relevancia(0.58, [{'termino': 'dhcp', 'peso': 0.6}, {'termino': 'ip', 'peso': 0.4}])
+        self.assertEqual(resultado, {'nivel': 'adecuada', 'terminos_reconocidos': 2, 'mensaje': None})
+
+    @patch('modules.nlp.api.views.explicar_pipeline_entrenado')
+    @patch('modules.nlp.api.views.predecir_diagnostico')
+    @patch('modules.nlp.api.views.cargar_pipeline')
+    def test_api_predecir_incluye_relevancia(self, cargar, predecir, explicar):
+        from modules.nlp.api.views import PredecirTextoView
+        predecir.return_value = {'categoria_predecida': 'LATENCIA_ALTA', 'probabilidad': 0.262, 'tiempo_inferencia_ms': 3}
+        explicar.return_value = {'caracteristicas_tfidf': []}
+        solicitud = APIRequestFactory().post('/api/v1/nlp/predecir/', {'texto': 'hola como estan'}, format='json')
+        force_authenticate(solicitud, user=SimpleNamespace(is_authenticated=True))
+        respuesta = PredecirTextoView.as_view()(solicitud)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data['data']['relevancia']['nivel'], 'sin_relacion')

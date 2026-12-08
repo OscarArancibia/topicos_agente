@@ -1,4 +1,5 @@
 import { useState, FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { CreateTicketPayload, Dispositivo } from '../types/tickets.types';
 
 interface Propiedades { dispositivos: Dispositivo[]; onSubmit: (datos: CreateTicketPayload) => Promise<string | null>; }
@@ -50,7 +51,7 @@ export function TicketForm({ dispositivos, onSubmit }: Propiedades) {
             <option value="">Selecciona un dispositivo</option>
             {dispositivos.map(d => <option key={d.id} value={d.id}>{d.nombre}{d.ubicacion ? ` — ${d.ubicacion}` : ''}</option>)}
           </select>
-          {!dispositivos.length && <span className="tc-pequeno tc-texto-sec">No hay dispositivos disponibles. Comprueba el catálogo o actualiza la página.</span>}
+          {!dispositivos.length && <span className="tc-pequeno tc-texto-sec">No hay dispositivos disponibles. <Link to="/dispositivos" className="tickets-enlace">Registra uno</Link> para poder reportar incidentes.</span>}
         </div>
         <div className="tickets-campo">
           <label className="tc-etiqueta" htmlFor="ticket-descripcion">Descripción</label>
