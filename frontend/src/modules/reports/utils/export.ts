@@ -1,4 +1,5 @@
 import type { Ticket } from '@/modules/tickets/types/tickets.types';
+import { etiquetaEstado } from '@/modules/tickets/utils/etiquetas';
 
 interface Column {
   header: string;
@@ -11,7 +12,7 @@ const COLUMNS: Column[] = [
   { header: 'Título', value: (t) => t.titulo },
   { header: 'Descripción', value: (t) => t.descripcion },
   { header: 'Dispositivo', value: (t) => t.dispositivoNombre || '' },
-  { header: 'Estado', value: (t) => t.estado },
+  { header: 'Estado', value: (t) => etiquetaEstado(t.estado) },
   { header: 'Categoría (ML)', value: (t) => t.categoria || '' },
   { header: 'Confianza', value: (t) => (t.probabilidad !== null ? `${(t.probabilidad * 100).toFixed(1)}%` : '') },
   { header: 'Prioridad', value: (t) => t.prioridad || '' },

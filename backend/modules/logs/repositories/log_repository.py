@@ -33,5 +33,5 @@ class LogRepository:
         if severity:
             queryset = queryset.filter(severity=severity)
         if user_identifier:
-            queryset = queryset.filter(user_identifier=user_identifier)
+            queryset = queryset.filter(user_identifier__icontains=user_identifier)
         return queryset

@@ -1,28 +1,42 @@
-import { FormEvent, useState } from 'react';
-import { LogFilterParams, RespuestaLogs } from '../types/logs.types';
+import { useEffect, useState } from 'react';
+import { LogFilterParams } from '../types/logs.types';
+import { SEVERIDADES } from '../utils/formato';
 
 interface Propiedades {
-  filtros: LogFilterParams; opciones?: RespuestaLogs['opciones']; cargando: boolean;
+  filtros: LogFilterParams;
   aplicar: (filtros: Partial<LogFilterParams>) => void;
 }
-export function FiltrosLogs({ filtros, opciones, cargando, aplicar }: Propiedades) {
-  const [busqueda, cambiarBusqueda] = useState('');
-  const [usuario, cambiarUsuario] = useState('');
-  function enviar(evento: FormEvent) { evento.preventDefault(); aplicar({ search: busqueda || undefined, user: usuario || undefined }); }
-  return <form className="logs-filtros" onSubmit={enviar}>
-    <label>Severidad<select value={filtros.severity || ''} disabled={cargando}
+
+const ESPERA_MS = 400;
+
+/** Los textos se envían al backend como parámetros tras una pausa al escribir. */
+export function FiltrosLogs({ filtros, aplicar }: Propiedades) {
+  const [usuario, cambiarUsuario] = useState(filtros.user || '');
+  const [busqueda, cambiarBusqueda] = useState(filtros.search || '');
+
+  useEffect(() => {
+    const valor = usuario.trim() || undefined;
+    if (valor === filtros.user) return;
+    const espera = window.setTimeout(() => aplicar({ user: valor }), ESPERA_MS);
+    return () => window.clearTimeout(espera);
+  }, [usuario]);
+
+  useEffect(() => {
+    const valor = busqueda.trim() || undefined;
+    if (valor === filtros.search) return;
+    const espera = window.setTimeout(() => aplicar({ search: valor }), ESPERA_MS);
+    return () => window.clearTimeout(espera);
+  }, [busqueda]);
+
+  return <div className="logs-filtros" role="search" aria-label="Filtros de registros">
+    <select className="tc-campo" aria-label="Filtrar por severidad" value={filtros.severity || ''}
       onChange={e => aplicar({ severity: e.target.value || undefined })}>
-      <option value="">Todas</option>{opciones?.severidades.map(valor => <option key={valor}>{valor}</option>)}
-    </select></label>
-    <label>Método<select value={filtros.method || ''} disabled={cargando}
-      onChange={e => aplicar({ method: e.target.value || undefined })}>
-      <option value="">Todos</option>{opciones?.metodos.map(valor => <option key={valor}>{valor}</option>)}
-    </select></label>
-    <label>Usuario exacto<input value={usuario} onChange={e => cambiarUsuario(e.target.value)} placeholder="Nombre de usuario" /></label>
-    <label className="logs-busqueda">Buscar<input value={busqueda} onChange={e => cambiarBusqueda(e.target.value)} placeholder="Ruta, IP, usuario o mensaje…" /></label>
-    <button disabled={cargando}>Aplicar filtros</button>
-    <button type="button" disabled={cargando} onClick={() => {
-      cambiarBusqueda(''); cambiarUsuario(''); aplicar({ search: undefined, user: undefined, severity: undefined, method: undefined });
-    }}>Limpiar</button>
-  </form>;
+      <option value="">Todas las Severidades</option>
+      {SEVERIDADES.map(valor => <option key={valor} value={valor}>{valor}</option>)}
+    </select>
+    <input className="tc-campo logs-campo-usuario" type="search" aria-label="Filtrar por usuario"
+      placeholder="Filtrar por usuario..." value={usuario} onChange={e => cambiarUsuario(e.target.value)} />
+    <input className="tc-campo logs-campo-busqueda" type="search" aria-label="Buscar en ruta, IP o mensaje"
+      placeholder="Buscar ruta, IP o mensaje..." value={busqueda} onChange={e => cambiarBusqueda(e.target.value)} />
+  </div>;
 }

@@ -25,6 +25,10 @@ export interface LogFilterParams {
 export interface RespuestaLogs {
   results: AuditLogItem[]; count: number; current_page: number; total_pages: number;
   next: string | null; previous: string | null;
-  resumen: { total: number; errores: number; advertencias: number; duracion_media_ms: number | null };
-  opciones: { severidades: string[]; metodos: string[] };
+  resumen: {
+    total: number; errores: number; advertencias: number; duracion_media_ms: number | null;
+    /** Conteo con los demás filtros aplicados, sin el de severidad. */
+    por_severidad: Record<LogSeverity, number>;
+  };
+  opciones: { severidades: LogSeverity[]; metodos: string[] };
 }

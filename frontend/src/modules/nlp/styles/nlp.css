@@ -1,55 +1,134 @@
-.nlp-pagina { --nlp-acento: #38bdf8; max-width: 1440px; margin: auto; padding: 32px 28px 56px; display: grid; gap: 24px; color: #cbd5e1; font-size: 14px; }
-.nlp-pagina h1 { font-size: clamp(24px, 3vw, 32px); letter-spacing: -.03em; color: #f8fafc; }
-.nlp-pagina h2 { font-size: 18px; color: #f8fafc; }
-.nlp-pagina h3 { font-size: 14px; color: #e2e8f0; }
-.nlp-pagina p { line-height: 1.65; }
-.nlp-cabecera { display: grid; gap: 8px; }
-.nlp-etiqueta { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: #94a3b8; margin-bottom: 6px; }
-.nlp-formulario { display: grid; gap: 10px; }
-.nlp-formulario label { font-weight: 600; }
-.nlp-formulario textarea { width: 100%; min-height: 140px; padding: 16px; resize: vertical; line-height: 1.7; background: #0b1324; border-color: #29425f; transition: border-color .2s, box-shadow .2s; }
-.nlp-formulario textarea:focus { outline: none; border-color: var(--nlp-acento); box-shadow: 0 0 0 3px #38bdf81a; }
-.nlp-fila { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.nlp-secundario { color: #94a3b8; font-size: 12px; }
-.nlp-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-.nlp-boton { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; color: #e2e8f0; background: transparent; border: 1px solid #334155; }
-.nlp-boton:hover:not(:disabled) { background: #1e293b; border-color: var(--nlp-acento); }
-.nlp-boton-principal { background: #12304a; border-color: #2583b2; color: #bae6fd; }
-.nlp-boton:disabled { opacity: .6; cursor: wait; }
-.nlp-boton:focus-visible, .nlp-pagina summary:focus-visible { outline: 2px solid var(--nlp-acento); outline-offset: 4px; }
-.nlp-insignia { font-size: 12px; padding: 5px 10px; border-radius: 20px; color: #7dd3fc; background: #0c2940; border: 1px solid #256088; }
-.nlp-resultado, .nlp-progreso, .nlp-pasos { border: 1px solid #263b55; background: #101c30; border-radius: 10px; padding: 22px; }
-.nlp-resultado header { padding-bottom: 16px; border-bottom: 1px solid #263b55; }
-.nlp-resultado-datos { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; padding: 24px 0; }
-.nlp-categoria { font-size: 20px; font-weight: 600; color: #f8fafc; overflow-wrap: anywhere; }
-.nlp-numero { font-size: 24px; font-weight: 600; color: #7dd3fc; font-variant-numeric: tabular-nums; }
-.nlp-resultado footer { border-top: 1px solid #263b55; padding-top: 14px; color: #94a3b8; font-size: 12px; }
-.nlp-punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--nlp-acento); margin-right: 8px; }
-.nlp-progreso { display: grid; gap: 14px; }
-.nlp-progreso .nlp-fila { justify-content: flex-start; }
-.nlp-spinner { width: 16px; height: 16px; flex-shrink: 0; border: 2px solid #334155; border-top-color: var(--nlp-acento); border-radius: 50%; animation: nlp-girar .8s linear infinite; }
-.nlp-progreso-barra { height: 4px; background: #1e293b; border-radius: 4px; overflow: hidden; }
-.nlp-progreso-barra span { display: block; width: 30%; height: 100%; background: var(--nlp-acento); animation: nlp-avanzar 1.5s ease-in-out infinite alternate; }
-.nlp-error { padding: 16px; border: 1px solid #7f1d1d; background: #350f18; border-radius: 8px; color: #fecaca; }
-.nlp-pasos { display: grid; gap: 16px; }
-.nlp-paso { padding: 14px; background: #0b1527; border: 1px solid #1e334d; border-radius: 6px; overflow-wrap: anywhere; }
-.nlp-paso h3 { margin-bottom: 8px; color: #7dd3fc; }
-.nlp-pasos table { width: 100%; border-collapse: collapse; }
-.nlp-pasos th, .nlp-pasos td { text-align: left; padding: 10px; border-bottom: 1px solid #263b55; overflow-wrap: anywhere; }
-@keyframes nlp-girar { to { transform: rotate(360deg); } }
-.nlp-etapas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; list-style: none; padding: 0; margin: 0; }
-.nlp-etapa { display: flex; align-items: center; gap: 12px; padding: 14px; min-width: 0; border: 1px solid #29425f; border-radius: 6px; background: #0b1527; }
-.nlp-etapa h3 { font-size: 13px; overflow-wrap: anywhere; }
-.nlp-etapa p { font-size: 11px; color: #94a3b8; margin-top: 3px; }
-.nlp-etapa-icono { display: grid; place-items: center; width: 23px; height: 23px; flex-shrink: 0; border: 1px solid #386488; border-radius: 50%; color: #7dd3fc; font-size: 12px; }
-.nlp-etapa { transition: background-color 300ms ease, border-color 300ms ease, box-shadow 300ms ease; }
-.nlp-etapa-icono, .nlp-etapa p { transition: color 300ms ease, background-color 300ms ease, border-color 300ms ease; }
-.nlp-etapa-completada { border-color: #34d399; background: #102b29; box-shadow: 0 0 12px #34d39920; animation: nlp-encender 450ms ease-out; }
-@keyframes nlp-encender { from { box-shadow: 0 0 0 transparent; transform: translateY(2px); } to { box-shadow: 0 0 12px #34d39920; transform: translateY(0); } }
-.nlp-etapa-completada .nlp-etapa-icono { border-color: #34d399; color: #6ee7b7; background: #123a32; }
-.nlp-etapa-completada p { color: #6ee7b7; }
-@media (max-width: 900px) { .nlp-etapas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 500px) { .nlp-etapas { grid-template-columns: 1fr; } }
-@keyframes nlp-avanzar { to { transform: translateX(230%); } }
-@media (max-width: 700px) { .nlp-pagina { padding: 24px 16px; } .nlp-resultado-datos { grid-template-columns: 1fr; gap: 16px; } .nlp-resultado, .nlp-progreso, .nlp-pasos { padding: 16px; } }
-@media (prefers-reduced-motion: reduce) { .nlp-pagina * { animation: none !important; transition: none !important; } }
+/* NLP y deducción del modelo (tema claro). Tokens y piezas comunes en shared/styles/tema-claro.css */
+.nlp-modelo-activo { padding: 6px 12px; }
+.nlp-modelo-activo svg { color: var(--tc-primario); }
+
+/* Valores coloreados según su nivel */
+.nlp-valor-exito { color: var(--tc-exito); }
+.nlp-valor-primario { color: var(--tc-primario); }
+.nlp-valor-aviso { color: var(--tc-aviso); }
+.nlp-valor-error { color: var(--tc-error); }
+
+/* ---------- Barra de análisis (7 / 5) ---------- */
+.nlp-superior { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: stretch; }
+.nlp-formulario, .nlp-diagnostico { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+.nlp-formulario-entrada { display: flex; flex-direction: column; gap: 8px; }
+.tema-claro .nlp-texto { width: 100%; resize: vertical; padding: 12px; background: var(--tc-blanco); line-height: 22px; }
+.nlp-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.tema-claro .nlp-boton-limpiar { font-size: 14px; font-weight: 600; }
+
+.nlp-etapas { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--tc-borde); }
+.nlp-etapas-lista { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.nlp-etapas-lista li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: var(--tc-radio);
+  background: var(--tc-contenedor);
+  color: var(--tc-texto-sec);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  transition: background-color .2s ease-out, color .2s ease-out;
+}
+.nlp-etapas-lista li.lista { background: var(--tc-exito-fondo); color: var(--tc-exito); }
+.nlp-etapas-lista li svg { flex-shrink: 0; }
+.nlp-etapas-lista.procesando li { animation: nlp-pulso 1.2s ease-in-out infinite; }
+.nlp-etapas-lista.procesando li:nth-child(2) { animation-delay: .15s; }
+.nlp-etapas-lista.procesando li:nth-child(3) { animation-delay: .3s; }
+.nlp-etapas-lista.procesando li:nth-child(4) { animation-delay: .45s; }
+.nlp-etapas-lista.procesando li:nth-child(5) { animation-delay: .6s; }
+.nlp-etapas-lista.procesando li:nth-child(6) { animation-delay: .75s; }
+@keyframes nlp-pulso { 50% { background: var(--tc-terciario-cont); color: var(--tc-terciario-texto); } }
+.nlp-etapa-numero { width: 15px; text-align: center; font-family: var(--tc-mono); flex-shrink: 0; }
+.nlp-etapa-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nlp-categoria { display: flex; flex-direction: column; gap: 4px; padding: 16px; background: var(--tc-primario-cont); border: 1px solid var(--tc-primario); border-radius: var(--tc-radio); }
+.nlp-categoria .tc-etiqueta { color: var(--tc-texto); text-transform: uppercase; letter-spacing: .04em; }
+.nlp-categoria-valor, .nlp-cifra { font-family: var(--tc-fuente-titulo); font-size: 22px; line-height: 28px; overflow-wrap: anywhere; }
+.nlp-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nlp-cifras .tc-caja { display: flex; flex-direction: column; gap: 4px; }
+.nlp-cifra { font-variant-numeric: tabular-nums; }
+.nlp-nota { display: flex; align-items: flex-start; gap: 6px; }
+.nlp-nota svg { flex-shrink: 0; margin-top: 1px; color: var(--tc-contorno); }
+
+/* ---------- Pestañas ---------- */
+.nlp-vistas { display: flex; flex-direction: column; gap: 16px; }
+.nlp-vistas-cabecera { padding-bottom: 12px; border-bottom: 1px solid var(--tc-borde); gap: 16px; }
+
+/* ---------- Preprocesamiento (7 / 5) ---------- */
+.nlp-preprocesamiento { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; }
+.nlp-panel { display: flex; flex-direction: column; gap: 16px; }
+.nlp-panel-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--tc-borde); }
+.nlp-panel-titulo { display: flex; align-items: center; gap: 8px; }
+.nlp-panel-titulo svg { color: var(--tc-primario); flex-shrink: 0; }
+.nlp-pasos { display: flex; flex-direction: column; gap: 8px; }
+.nlp-paso { display: flex; flex-direction: column; gap: 8px; }
+.nlp-normalizado { padding: 8px 12px; background: var(--tc-contenedor); border-radius: var(--tc-radio); overflow-wrap: anywhere; }
+.nlp-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nlp-columnas > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nlp-fichas { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.nlp-ficha { padding: 4px 10px; border-radius: var(--tc-radio); background: var(--tc-contenedor); border: 1px solid var(--tc-borde); overflow-wrap: anywhere; }
+.nlp-ficha-tachada { color: var(--tc-texto-sec); text-decoration: line-through; border-color: transparent; }
+.nlp-ficha-secundaria { background: var(--tc-secundario-cont); border-color: transparent; }
+.nlp-ficha-primaria { background: var(--tc-primario-cont); border-color: var(--tc-primario); padding: 4px 12px; }
+
+.nlp-columna-aporte { width: 9rem; }
+.nlp-barra { width: 100%; height: 8px; border-radius: 999px; background: var(--tc-contenedor-maximo); overflow: hidden; }
+.nlp-barra span { display: block; height: 100%; border-radius: inherit; background: var(--tc-terciario); }
+.nlp-barra span.principal { background: var(--tc-primario); }
+.nlp-lectura { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--tc-contenedor); border: 1px solid var(--tc-borde); border-radius: var(--tc-radio); }
+.nlp-lectura-titulo { color: var(--tc-texto); }
+.nlp-codigo { color: var(--tc-texto); }
+
+/* ---------- Evaluación ---------- */
+.nlp-evaluacion { display: flex; flex-direction: column; gap: 16px; }
+.nlp-aviso-banda svg, .tc-aviso-banda svg { flex-shrink: 0; }
+.nlp-aviso-texto { flex: 1; }
+.nlp-resumen-modelos { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 16px; align-items: stretch; }
+.nlp-modelo-elegido { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.nlp-modelo-elegido > div:first-child { display: flex; flex-direction: column; gap: 4px; }
+.nlp-cantidades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 8px; border-top: 1px solid var(--tc-borde); }
+.nlp-cantidades .tc-caja { display: flex; flex-direction: column; padding: 10px; }
+.nlp-cantidades strong { font-variant-numeric: tabular-nums; }
+.nlp-comparacion { display: flex; flex-direction: column; gap: 8px; }
+.nlp-comparacion th[scope='row'] { background: transparent; color: var(--tc-texto); border-bottom: 1px solid var(--tc-borde); }
+.nlp-modelo { display: flex; align-items: center; gap: 8px; }
+.nlp-fila-activa { background: #e0f4fc66; }
+
+.nlp-detalle { display: flex; flex-direction: column; gap: 16px; }
+.nlp-detalle-cabecera { padding-bottom: 12px; border-bottom: 1px solid var(--tc-borde); }
+.nlp-detalle-cabecera > div { display: flex; flex-direction: column; gap: 2px; }
+.nlp-bloque { display: flex; flex-direction: column; gap: 16px; }
+.nlp-bloque + .nlp-bloque { padding-top: 16px; border-top: 1px solid var(--tc-borde); }
+.nlp-parametros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nlp-parametro { padding: 4px 10px; border-radius: var(--tc-radio); background: var(--tc-contenedor); overflow-wrap: anywhere; }
+.nlp-bloque-tablas { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+.tc-tabla th[scope='row'].nlp-fila-categoria { background: transparent; color: var(--tc-texto); font-weight: 500; border-bottom: 1px solid var(--tc-borde); }
+.nlp-matriz td { min-width: 3rem; }
+.nlp-leyenda { display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; font-weight: 500; }
+.nlp-leyenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.nlp-muestra { width: 10px; height: 10px; border-radius: 3px; border: 1px solid currentColor; }
+
+/* ---------- Adaptación por tamaño ---------- */
+@media (max-width: 1279px) {
+  .nlp-bloque-tablas { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1023px) {
+  .nlp-superior, .nlp-preprocesamiento, .nlp-resumen-modelos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .nlp-etapas-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .nlp-columnas, .nlp-cifras { grid-template-columns: minmax(0, 1fr); }
+  .nlp-etapas-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nlp-acciones { width: 100%; }
+  .nlp-acciones .tc-boton { flex: 1; }
+  .tc-pestanas { width: 100%; }
+  .tema-claro .tc-pestana { flex: 1; padding: 8px 10px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nlp-etapas-lista.procesando li { animation: none; }
+}

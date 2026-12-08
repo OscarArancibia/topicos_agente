@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { Ticket } from '@/modules/tickets/types/tickets.types';
 import { reportsApi } from '../services/reportsApi';
 import { ReportTicketFilters } from '../types/reports.types';
+import { etiquetaEstado } from '@/modules/tickets/utils/etiquetas';
 import { exportTicketsToCsv, exportTicketsToPdf, openPrintWindow } from '../utils/export';
 const describeFilters = (f: ReportTicketFilters) => {
   const parts = [
-    f.estado && `estado ${f.estado}`,
+    f.estado && `estado ${etiquetaEstado(f.estado)}`,
     f.prioridad && `prioridad ${f.prioridad}`,
     f.fechaInicio && `desde ${f.fechaInicio}`,
     f.fechaFin && `hasta ${f.fechaFin}`,
