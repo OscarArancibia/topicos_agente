@@ -11,6 +11,12 @@ class UserRepository:
         return User.objects.filter(username=username).select_related('profile').first()
 
     @staticmethod
+    def get_by_email(email: str) -> Optional[User]:
+        # Solo se usa si el correo identifica a un único usuario
+        usuarios = list(User.objects.filter(email__iexact=email.strip())[:2])
+        return usuarios[0] if len(usuarios) == 1 else None
+
+    @staticmethod
     def get_by_id(user_id: int) -> Optional[User]:
         return User.objects.filter(id=user_id).select_related('profile').first()
 

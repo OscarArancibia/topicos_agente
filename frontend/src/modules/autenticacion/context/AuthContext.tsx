@@ -1,12 +1,13 @@
 import React, { createContext, useState, useEffect, ReactNode } from 'react';
 import { User, LoginCredentials } from '../types/auth.types';
 import { authApi } from '../services/authApi';
+import { tokens } from '@/shared/http/tokens';
 
 export interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (credentials: LoginCredentials) => Promise<void>;
+  login: (credentials: LoginCredentials, mantenerSesion?: boolean) => Promise<void>;
   logout: () => void;
 }
 
@@ -18,14 +19,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     const initAuth = async () => {
-      const token = localStorage.getItem('access_token');
+      const token = tokens.acceso();
       if (token) {
         try {
           const currentUser = await authApi.getCurrentUser();
           setUser(currentUser);
         } catch {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
+          tokens.limpiar();
           setUser(null);
         }
       }
@@ -35,16 +35,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     initAuth();
   }, []);
 
-  const login = async (credentials: LoginCredentials) => {
+  const login = async (credentials: LoginCredentials, mantenerSesion = true) => {
     const data = await authApi.login(credentials);
-    localStorage.setItem('access_token', data.tokens.access);
-    localStorage.setItem('refresh_token', data.tokens.refresh);
+    tokens.guardar(data.tokens.access, data.tokens.refresh, mantenerSesion);
     setUser(data.user);
   };
 
   const logout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    tokens.limpiar();
     setUser(null);
   };
 

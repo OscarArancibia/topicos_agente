@@ -18,7 +18,7 @@ const renderInline = (text: string, keyPrefix: string): React.ReactNode[] =>
     }
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
-        <code key={key} style={{ fontFamily: 'monospace', backgroundColor: 'var(--bg-primary)', padding: '1px 5px', borderRadius: '4px' }}>
+        <code key={key} style={{ fontFamily: 'monospace', backgroundColor: 'var(--tc-contenedor)', padding: '1px 5px', borderRadius: '4px' }}>
           {part.slice(1, -1)}
         </code>
       );

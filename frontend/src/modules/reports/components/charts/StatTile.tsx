@@ -4,13 +4,14 @@ interface StatTileProps {
   label: string;
   value: string;
   hint?: string;
+  /** Resalta la cifra con el color primario (indicador de la ventana activa). */
+  destacado?: boolean;
 }
 
-export const StatTile: React.FC<StatTileProps> = ({ label, value, hint }) => (
-  <div className="reporte-indicador">
-    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{label}</span>
-    {/* Cifra destacada en la sans del sistema, con dígitos proporcionales */}
-    <span style={{ fontSize: '2.25rem', fontWeight: 600, lineHeight: 1.1, color: 'var(--text-primary)' }}>{value}</span>
-    {hint && <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{hint}</span>}
-  </div>
+export const StatTile: React.FC<StatTileProps> = ({ label, value, hint, destacado = false }) => (
+  <article className="tc-tarjeta reporte-indicador">
+    <span className="tc-etiqueta">{label}</span>
+    <span className={`reporte-indicador-valor${destacado ? ' primario' : ''}`}>{value}</span>
+    {hint && <span className="tc-pequeno tc-texto-sec">{hint}</span>}
+  </article>
 );

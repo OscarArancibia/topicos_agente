@@ -20,6 +20,11 @@ class AuthService:
         token JWT firmado digitalmente con clave secreta HMAC-SHA256 con fecha de
         expiración de 8 horas e inclusión de roles (RBAC).
         """
+        # Se admite iniciar sesión con el correo corporativo además del nombre de usuario
+        if '@' in username:
+            por_correo = self.user_repo.get_by_email(username)
+            if por_correo:
+                username = por_correo.username
         user = authenticate(username=username, password=password)
         if not user or not user.is_active:
             raise AuthenticationFailed("Credenciales inválidas o usuario inactivo.")

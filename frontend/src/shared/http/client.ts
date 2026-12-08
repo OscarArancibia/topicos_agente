@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { env } from '@/config/environment';
+import { tokens } from './tokens';
 
 export const httpClient = axios.create({
   baseURL: env.API_URL,
@@ -11,7 +12,7 @@ export const httpClient = axios.create({
 // Request interceptor: injects bearer token
 httpClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token');
+    const token = tokens.acceso();
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }

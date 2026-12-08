@@ -83,6 +83,18 @@ class AuthenticationTestCase(TestCase):
         response = self.client.post("/api/v1/auth/login/", payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_login_con_correo_corporativo(self):
+        """El correo del usuario (sin distinguir mayúsculas) también sirve para iniciar sesión."""
+        payload = {"username": "Admin@MiRed.local", "password": self.password}
+        response = self.client.post("/api/v1/auth/login/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json().get("username"), self.username)
+
+    def test_login_con_correo_y_password_incorrecto(self):
+        payload = {"username": "admin@mired.local", "password": "Incorrecta999!"}
+        response = self.client.post("/api/v1/auth/login/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
     def test_uc_be_08_criterio_aceptacion_rechazo_401_usuario_inexistente(self):
         """
         Criterio de Aceptación: Rechazo con HTTP 401 Unauthorized ante usuario no registrado.

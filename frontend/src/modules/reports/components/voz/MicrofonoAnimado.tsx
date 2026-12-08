@@ -17,6 +17,6 @@ export function MicrofonoAnimado({ voz }: { voz: ControlVoz }) {
     <div className="voz-ondas" aria-hidden="true">
       {Array.from({ length: 7 }, (_, indice) => <span key={indice} style={{ animationDelay: `${indice % 3 * 140}ms` }} />)}
     </div>
-    <p className="voz-estado" role="status"><span className="voz-punto" aria-hidden="true" />{voz.statusLabel[voz.status]}</p>
+    <p className="voz-estado tc-titulo-md" role="status"><span className="voz-punto" aria-hidden="true" />{voz.statusLabel[voz.status]}</p>
   </div>;
 }

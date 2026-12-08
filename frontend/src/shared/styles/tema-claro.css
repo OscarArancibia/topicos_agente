@@ -9,7 +9,8 @@
 /* La vista ocupa todo el alto bajo la barra de navegación */
 main:has(> .tema-claro) { display: flex; flex-direction: column; }
 
-.tema-claro {
+/* Tokens: .tc-tokens permite usarlos fuera de una vista clara (p. ej., la barra superior). */
+.tema-claro, .tc-tokens {
   --tc-fondo: #f7fafc;
   --tc-superficie-baja: #f8fafc;
   --tc-contenedor: #f1f5f9;
@@ -40,7 +41,9 @@ main:has(> .tema-claro) { display: flex; flex-direction: column; }
   --tc-fuente-titulo: 'Alatsi', var(--font-family);
   --tc-fuente: 'Instrument Sans', var(--font-family);
   --tc-mono: 'Spline Sans Mono', ui-monospace, monospace;
+}
 
+.tema-claro {
   flex: 1;
   width: 100%;
   min-width: 0;

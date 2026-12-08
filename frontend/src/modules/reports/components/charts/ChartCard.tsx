@@ -12,41 +12,32 @@ export const ChartCard: React.FC<ChartCardProps> = ({ title, subtitle, table, ch
   const [showTable, setShowTable] = useState(false);
 
   return (
-    <section className="reporte-grafico">
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+    <article className="tc-tarjeta reporte-grafico">
+      <header className="reporte-grafico-cabecera">
         <div>
-          <h3 style={{ fontSize: '1rem' }}>{title}</h3>
-          {subtitle && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '2px' }}>{subtitle}</p>}
+          <h3 className="tc-titulo-md">{title}</h3>
+          {subtitle && <p className="tc-pequeno tc-texto-sec">{subtitle}</p>}
         </div>
-        <button
-          onClick={() => setShowTable((v) => !v)}
-          aria-pressed={showTable}
-          style={{ fontSize: '0.75rem', padding: '4px 10px', backgroundColor: 'var(--bg-primary)', color: 'var(--text-secondary)', border: '1px solid var(--border)', flexShrink: 0 }}
-        >
+        <button type="button" className="tc-boton" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
           {showTable ? 'Ver gráfico' : 'Ver tabla'}
         </button>
       </header>
 
       {showTable ? (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-          <thead>
-            <tr style={{ color: 'var(--text-secondary)', textAlign: 'left' }}>
-              {table.headers.map((h) => <th key={h} style={{ padding: '6px 8px', borderBottom: '1px solid var(--border)' }}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, j) => (
-                  <td key={j} style={{ padding: '6px 8px', borderBottom: '1px solid var(--border)', fontVariantNumeric: 'tabular-nums' }}>{cell}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="tc-tabla-contenedor tc-blanca">
+          <table className="tc-tabla tc-compacta">
+            <caption className="tc-oculto">{title}</caption>
+            <thead><tr>{table.headers.map((h, i) => <th key={h} scope="col" className={i ? 'tc-derecha' : undefined}>{h}</th>)}</tr></thead>
+            <tbody>
+              {table.rows.map((row, i) => (
+                <tr key={i}>{row.map((cell, j) => <td key={j} className={j ? 'tc-mono tc-derecha' : undefined}>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         children
       )}
-    </section>
+    </article>
   );
 };

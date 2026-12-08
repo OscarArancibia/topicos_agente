@@ -3,33 +3,32 @@ import { ReportMetrics } from '../../types/reports.types';
 import { ChartCard } from '../charts/ChartCard';
 import { DonutChart, DonutSlice } from '../charts/DonutChart';
 import { BarChart, BarDatum } from '../charts/BarChart';
+import { etiquetaEstado } from '@/modules/tickets/utils/etiquetas';
+
 const SERIES = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)'];
 const ESTADOS_ORDEN = ['PENDIENTE_DIAGNOSTICO', 'DIAGNOSTICADO', 'EN_PROCESO', 'RESUELTO'];
+
 const EmptyChart: React.FC<{ message: string }> = ({ message }) => (
-  <div style={{ minHeight: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.875rem', border: '1px dashed var(--border)', borderRadius: '6px', padding: '1rem' }}>
-    {message}
-  </div>
+  <div className="reporte-grafico-vacio"><p className="tc-pequeno tc-texto-sec">{message}</p></div>
 );
 
 export function GraficosReportes({ metrics }: { metrics: ReportMetrics }) {
   const top = metrics.top_categorias;
   const otras = Math.max(0, metrics.tickets_con_diagnostico - top.reduce((sum, c) => sum + c.total, 0));
   const slices: DonutSlice[] = [
-    ...top.map((c, i) => ({ label: c.categoria, value: c.total, color: SERIES[i] })),
+    ...top.map((c, i) => ({ label: c.categoria.replace(/_/g, ' '), value: c.total, color: SERIES[i] })),
     ...(otras > 0 ? [{ label: 'Otras categorías', value: otras, color: 'var(--series-other)' }] : []),
   ];
 
   const estados: BarDatum[] = [
-    ...ESTADOS_ORDEN.map((estado) => ({ label: estado, value: metrics.distribucion_estado[estado] || 0 })),
+    ...ESTADOS_ORDEN.map((estado) => ({ label: etiquetaEstado(estado), value: metrics.distribucion_estado[estado] || 0 })),
     ...Object.entries(metrics.distribucion_estado)
       .filter(([estado]) => !ESTADOS_ORDEN.includes(estado))
-      .map(([label, value]) => ({ label, value })),
+      .map(([estado, value]) => ({ label: etiquetaEstado(estado), value })),
   ];
 
-
-
-return (
-      <div className="reporte-graficos">
+  return (
+    <div className="reporte-graficos">
         <ChartCard
           title="Top categorías de falla"
           subtitle="Categorías predichas por el modelo NLP (top 3)"
@@ -51,7 +50,6 @@ return (
         >
           {metrics.total_historico > 0 ? <BarChart data={estados} /> : <EmptyChart message="Todavía no hay tickets registrados." />}
         </ChartCard>
-      </div>
-
-);
+    </div>
+  );
 }

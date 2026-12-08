@@ -1,0 +1,49 @@
+/* Barra superior NetFlow (tema claro). Usa los tokens --tc-* mediante .tc-tokens. */
+.barra-nav {
+  position: relative; z-index: 20; height: 64px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 32px; padding: 0 var(--tc-margen);
+  background: var(--tc-blanco); border-bottom: 1px solid var(--tc-borde);
+  font-family: var(--tc-fuente); color: var(--tc-texto);
+}
+.barra-nav-logo { display: flex; align-items: center; flex-shrink: 0; }
+.logo-netflow { display: inline-flex; align-items: center; gap: 8px; }
+.logo-netflow img { display: block; flex-shrink: 0; height: 36px; width: auto; }
+.logo-netflow > span { font-family: var(--tc-fuente); font-size: 22px; line-height: 1; font-weight: 700; color: var(--tc-texto); letter-spacing: -0.3px; }
+.barra-nav-panel { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.barra-nav-enlaces { display: flex; align-items: center; gap: 8px; }
+.barra-nav-enlaces a {
+  padding: 6px 12px; border: 1px solid transparent; border-radius: var(--tc-radio);
+  font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: .1px; color: var(--tc-texto-sec);
+  transition: color 150ms ease-out, background 150ms ease-out;
+}
+.barra-nav-enlaces a:hover { color: var(--tc-texto); background: var(--tc-contenedor); }
+.barra-nav-enlaces a.activo { color: var(--tc-texto); background: var(--tc-primario-cont); border-color: var(--tc-primario); }
+.barra-nav-usuario { display: flex; align-items: center; gap: 16px; font-size: 12px; line-height: 18px; color: var(--tc-texto-sec); white-space: nowrap; }
+.barra-nav-salir, .barra-nav-entrar {
+  padding: 8px 16px; border: 0; border-radius: var(--tc-radio); cursor: pointer;
+  font: 500 12px/16px var(--tc-fuente); letter-spacing: .2px; color: #fff; background: var(--tc-error); transition: opacity 150ms ease-out;
+}
+.barra-nav-entrar { margin-left: auto; background: var(--tc-primario); }
+.barra-nav-contexto { margin-left: auto; padding: 4px 12px; border-radius: 999px; background: var(--tc-primario-cont); color: var(--tc-texto); font: 500 12px/16px var(--tc-mono); white-space: nowrap; }
+.barra-nav-salir:hover, .barra-nav-entrar:hover { opacity: .9; }
+.barra-nav a:focus-visible, .barra-nav button:focus-visible { outline: 2px solid var(--tc-primario); outline-offset: 2px; }
+.barra-nav-menu {
+  display: none; margin-left: auto; width: 40px; height: 40px; padding: 0; place-items: center; cursor: pointer;
+  border: 1px solid var(--tc-borde); border-radius: var(--tc-radio); background: var(--tc-contenedor); color: var(--tc-texto);
+}
+
+/* Móvil y tablet: menú desplegable */
+@media (max-width: 899px) {
+  .barra-nav { gap: 16px; }
+  .barra-nav-menu { display: grid; }
+  .barra-nav-panel {
+    display: none; position: absolute; top: 100%; left: 0; right: 0;
+    flex-direction: column; align-items: stretch; gap: 12px; padding: 12px var(--tc-margen) 16px;
+    background: var(--tc-blanco); border-bottom: 1px solid var(--tc-borde); box-shadow: 0 12px 24px rgb(10 34 57 / .08);
+  }
+  .barra-nav.abierto .barra-nav-panel { display: flex; }
+  .barra-nav-enlaces { flex-direction: column; align-items: stretch; gap: 4px; }
+  .barra-nav-enlaces a { padding: 10px 12px; }
+  .barra-nav-usuario { justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--tc-borde); }
+}
+@media (prefers-reduced-motion: reduce) { .barra-nav * { transition: none !important; } }

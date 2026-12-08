@@ -18,7 +18,7 @@ const PESTANAS: { id: Pestana; titulo: string }[] = [
 
 export function NlpDashboard() {
   const [texto, cambiarTexto] = useState('');
-  const [pestana, cambiarPestana] = useState<Pestana>('evaluacion');
+  const [pestana, cambiarPestana] = useState<Pestana>('preprocesamiento');
   const { analysis, loading, error, analyze, clear } = useNlp();
   const metricas = useMetricas();
   const metodo = analysis?.preprocesamiento.metodo ?? (metricas.datos ? metodoElegido(metricas.datos) : undefined);

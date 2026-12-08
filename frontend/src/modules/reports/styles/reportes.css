@@ -1,66 +1,112 @@
-.reportes-pagina { --bg-secondary: #0d1527; --bg-primary: #070f20; max-width: 1680px; margin: auto; padding: 32px 28px 56px; color: #cbd5e1; font-size: 14px; }
-.reportes-titulo { margin-bottom: 28px; }
-.reportes-titulo > span, .reporte-etiqueta { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #7dd3fc; }
-.reportes-titulo h1 { color: #f8fafc; font-size: 30px; letter-spacing: -.035em; margin-top: 8px; }
-.reportes-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: start; }
-.reportes-menu { border: 1px solid #20304a; padding: 8px; border-radius: 12px; background: #0c1427; display: grid; gap: 5px; }
-.reportes-menu a { display: flex; gap: 12px; align-items: center; padding: 15px 12px; color: #94a3b8; border: 1px solid transparent; border-radius: 7px; transition: background .2s, color .2s; }
-.reportes-menu a:hover { background: #15223b; color: #e2e8f0; }
-.reportes-menu a.activo { background: #0e2941; color: #7dd3fc; border-color: #1e5276; }
-.reportes-menu strong { display: block; font-size: 13px; }
-.reportes-menu small { display: block; font-size: 11px; margin-top: 5px; color: #94a3b8; }
-.reportes-icono { font-size: 22px; }
+/*
+ * Módulo de Reportes (tema claro). Tokens y piezas comunes en shared/styles/tema-claro.css.
+ * Los gráficos (ChartCard, StatTile, DonutChart, BarChart) leen variables globales;
+ * aquí se redefinen en claro solo dentro del módulo.
+ */
+.reportes-pagina {
+  --bg-primary: var(--tc-blanco);
+  --bg-secondary: var(--tc-superficie-baja);
+  --text-primary: var(--tc-texto);
+  --text-secondary: var(--tc-texto-sec);
+  --border: var(--tc-borde);
+  /* Series categóricas validadas sobre fondo blanco (dataviz validate_palette, modo claro) */
+  --series-1: #00669e;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-other: #64748b;
+  --chart-track: var(--tc-contenedor-alto);
+}
+
+.reportes-titulo { display: flex; flex-direction: column; gap: 4px; }
+
+.reportes-layout { display: grid; grid-template-columns: clamp(200px, 16vw, 240px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.reportes-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: var(--tc-superficie-baja);
+  border: 1px solid var(--tc-borde);
+  border-radius: var(--tc-radio-md);
+}
+.reportes-menu a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--tc-radio);
+  color: var(--tc-texto-sec);
+  transition: background-color .15s ease-out;
+}
+.reportes-menu a:hover { background: var(--tc-contenedor); }
+.reportes-menu a.activo { background: var(--tc-contenedor-alto); border-color: var(--tc-primario); }
+.reportes-menu strong { font-size: 15px; line-height: 22px; font-weight: 600; }
+.reportes-menu a.activo strong { color: var(--tc-texto); }
+.reportes-menu small { font-size: 12px; line-height: 18px; }
+.reportes-menu a:focus-visible { outline: 2px solid var(--tc-primario); outline-offset: 2px; }
 .reportes-contenido { min-width: 0; }
-.reporte-vista { display: grid; gap: 22px; animation: reporte-entrar .3s ease both; }
-.reporte-cabecera, .reporte-acciones, .reporte-paginacion, .reporte-respuesta header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.reporte-cabecera h2 { font-size: 22px; color: #f8fafc; letter-spacing: -.025em; }
-.reporte-cabecera p { color: #94a3b8; font-size: 13px; margin-top: 7px; max-width: 600px; line-height: 1.6; }
-.reportes-pagina button { color: #cbd5e1; background: #12223b; border: 1px solid #29405e; padding: 9px 14px; transition: border-color .2s, background .2s; }
-.reportes-pagina button:hover:not(:disabled) { border-color: #38bdf8; background: #17334e; }
-.reportes-pagina button:disabled { cursor: not-allowed; opacity: .5; }
-.reportes-pagina button:focus-visible, .reportes-menu a:focus-visible { outline: 2px solid #38bdf8; outline-offset: 3px; }
-.reportes-pagina select, .reportes-pagina input { font-size: 13px; background: #080f20; border-color: #253751; }
-.reporte-filtros { display: flex; flex-wrap: wrap; gap: 15px; align-items: end; padding: 18px; background: #0c1427; border: 1px solid #20304a; border-radius: 9px; }
-.reporte-filtros label { display: grid; gap: 8px; font-size: 11px; color: #94a3b8; }
-.reportes-pagina .reporte-exportar-pdf { color: #fda4af; background: #3b1423; border-color: #70253e; }
-.reportes-pagina .reporte-exportar-csv { color: #6ee7b7; background: #0c302b; border-color: #1b6555; }
-.reporte-tabla { overflow-x: auto; border: 1px solid #20304a; background: #0c1427; border-radius: 9px; }
-.reporte-tabla table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
-.reporte-tabla caption { text-align: left; padding: 14px; color: #94a3b8; }
-.reporte-tabla th, .reporte-tabla td { padding: 14px; border-bottom: 1px solid #20304a; white-space: nowrap; }
-.reporte-tabla th { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; background: #111b30; }
-.reporte-tabla tr:hover { background: #10213a; }
-.reporte-tabla details p { max-width: 320px; white-space: normal; line-height: 1.6; padding-top: 10px; }
-.reporte-tabla summary { cursor: pointer; color: #e2e8f0; }
-.reporte-badge { font-size: 10px; padding: 5px 7px; background: #122e44; border: 1px solid #235370; border-radius: 4px; color: #7dd3fc; }
-.reporte-paginacion { color: #94a3b8; font-size: 12px; }
-.reporte-paginacion label, .reporte-paginacion > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.reporte-error { padding: 16px; color: #fecaca; background: #3a1320; border: 1px solid #70253e; border-radius: 8px; }
-.reporte-error button { margin-left: 12px; }
-.reporte-vacio { padding: 32px; text-align: center; color: #94a3b8; }
-.reporte-indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.reporte-indicador { display: grid; gap: 10px; padding: 20px; min-width: 0; border: 1px solid #20304a; border-radius: 10px; background: linear-gradient(130deg, #12213a, #0c1427); }
-.reporte-graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.reporte-grafico { display: flex; flex-direction: column; gap: 20px; padding: 24px; min-width: 0; background: #0c1427; border: 1px solid #20304a; border-radius: 10px; }
-.reporte-pie { font-size: 11px; color: #94a3b8; line-height: 1.7; }
-.reporte-proveedor { display: flex; align-items: center; gap: 14px; justify-content: flex-end; font-size: 12px; color: #94a3b8; }
-.reporte-captura { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 36px 24px; border: 1px solid #20304a; border-radius: 14px; background: radial-gradient(ellipse at 50% 15%, #12304a70, transparent 65%), #0c1427; }
-.reportes-pagina .reporte-microfono { display: grid; place-items: center; width: 106px; height: 106px; border-radius: 50%; color: #7dd3fc; background: #10354f; border: 1px solid #2583b2; box-shadow: 0 0 0 12px #0e74901a; }
-.grabando .reporte-microfono { color: #fecaca; border-color: #fb7185; background: #5c1933; animation: reporte-pulso 1.5s ease infinite; }
-.reporte-transcripcion, .reporte-consulta { width: 100%; max-width: 700px; }
-.reporte-transcripcion > span, .reporte-consulta label { color: #94a3b8; font-size: 11px; }
-.reporte-transcripcion p { background: #070f20; border: 1px solid #20304a; padding: 20px; margin-top: 10px; min-height: 90px; line-height: 1.8; border-radius: 8px; }
-.reporte-consulta > div { display: flex; gap: 10px; margin-top: 10px; }
-.reporte-consulta input { width: 100%; min-width: 0; }
-.reporte-respuesta { display: grid; gap: 22px; padding: 24px; background: #0c1427; border: 1px solid #255877; border-radius: 12px; }
-.reporte-respuesta header { padding-bottom: 20px; border-bottom: 1px solid #20304a; }
-.reporte-respuesta h3 { margin-top: 7px; color: #e2e8f0; }
-.reporte-respuesta p { line-height: 1.8; }
-.reporte-respuesta article { display: grid; gap: 14px; }
+
+/* ---------- Comunes a las tres vistas ---------- */
+.reporte-vista { display: flex; flex-direction: column; gap: 16px; min-width: 0; animation: tc-entrar .22s cubic-bezier(.2, 0, 0, 1) both; }
+.reporte-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reporte-pie { font-size: 12px; line-height: 18px; color: var(--tc-texto-sec); }
+.historial-tabla th, .historial-tabla td { padding: 12px; }
+.historial-id { color: var(--tc-primario); }
+.historial-titulo { min-width: 180px; }
+
+/* ---------- Dashboard visual ---------- */
+.reporte-indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.reporte-indicador { display: flex; flex-direction: column; gap: 8px; }
+.reporte-indicador-valor { font-family: var(--tc-fuente-titulo); font-size: 28px; line-height: 34px; letter-spacing: -0.25px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.reporte-indicador-valor.primario { color: var(--tc-primario); }
+.reporte-graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.reporte-grafico { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.reporte-grafico-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.reporte-grafico-cabecera > div { display: flex; flex-direction: column; gap: 2px; }
+.tema-claro .reporte-grafico-cabecera .tc-boton { padding: 6px 12px; flex-shrink: 0; }
+.reporte-grafico-vacio {
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: var(--tc-blanco);
+  border: 1px dashed var(--tc-borde);
+  border-radius: var(--tc-radio);
+}
+.reporte-grafico-vacio p { max-width: 24rem; }
+
+/* ---------- Respuesta de IA ---------- */
+.reporte-respuesta { display: flex; flex-direction: column; gap: 16px; }
+.reporte-respuesta header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--tc-borde); }
+.reporte-respuesta header > div:first-child { display: flex; flex-direction: column; gap: 4px; }
+.reporte-respuesta article { display: flex; flex-direction: column; gap: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.reporte-respuesta article h1, .reporte-respuesta article h2, .reporte-respuesta article h3, .reporte-respuesta article h4 { font-size: 15px; line-height: 22px; font-weight: 600; }
 .reporte-respuesta article ul, .reporte-respuesta article ol { padding-left: 20px; }
-@keyframes reporte-entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes reporte-pulso { 50% { box-shadow: 0 0 0 20px #fb718510; } }
-@media (max-width: 1150px) { .reporte-indicadores { grid-template-columns: repeat(2, 1fr); } .reporte-graficos { grid-template-columns: 1fr; } }
-@media (max-width: 850px) { .reportes-layout { grid-template-columns: 1fr; } .reportes-menu { grid-template-columns: repeat(3, 1fr); } .reportes-icono { display: none; } }
-@media (max-width: 500px) { .reportes-pagina { padding: 24px 16px; } .reportes-menu { grid-template-columns: 1fr; } .reporte-indicadores { grid-template-columns: 1fr; } .reporte-captura { padding: 24px 14px; } }
+
+@media (max-width: 1150px) {
+  .reporte-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reporte-graficos { grid-template-columns: minmax(0, 1fr); }
+}
+/* Tablet y móvil: el submenú pasa a una fila deslizable encima del contenido */
+@media (max-width: 899px) {
+  .reportes-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .reportes-menu { flex-direction: row; overflow-x: auto; scrollbar-width: thin; }
+  .reportes-menu a { flex: 1 0 auto; }
+}
+@media (max-width: 599px) {
+  .reportes-menu small { display: none; }
+  .reporte-indicadores { gap: 8px; }
+  .reporte-indicador { padding: 12px; }
+  .reporte-acciones { width: 100%; }
+  .reporte-acciones > .tc-boton { flex: 1; }
+}
 @media (prefers-reduced-motion: reduce) { .reportes-pagina * { animation: none !important; transition: none !important; } }
+
+/* Controles del dashboard visual */
+.reporte-ventana { align-self: center; }
+.reporte-girando { animation: reporte-girar 900ms linear infinite; }
+@keyframes reporte-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .reporte-girando { animation: none; } }

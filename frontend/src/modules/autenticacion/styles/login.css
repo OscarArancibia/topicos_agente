@@ -1,0 +1,61 @@
+/* Acceso al sistema: tema claro (tokens --tc-* de shared/styles/tema-claro.css). */
+.login-pagina {
+  position: relative; overflow: hidden; align-items: center; justify-content: center; padding-block: 32px;
+  background: var(--tc-fondo) url('../../../assets/login-fondo.jpg') center / cover no-repeat;
+}
+/* Velo claro sobre la imagen para mantener el contraste del contenido */
+.login-velo { position: absolute; inset: 0; background: rgb(247 250 252 / .35); pointer-events: none; }
+.login-contenido { position: relative; z-index: 1; width: 100%; max-width: 512px; display: flex; flex-direction: column; gap: 16px; }
+.login-tarjeta {
+  display: flex; flex-direction: column; gap: 24px; padding: 32px;
+  background: rgb(255 255 255 / .8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--tc-borde); border-radius: 16px; box-shadow: 0 12px 32px rgb(10 34 57 / .12);
+  animation: tc-entrar .22s cubic-bezier(.2, 0, 0, 1) both;
+}
+.login-cabecera { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.login-cabecera p { text-wrap: pretty; }
+.login-emblema {
+  width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 4px;
+  border-radius: var(--tc-radio-md); background: var(--tc-primario-cont); border: 1px solid var(--tc-primario); color: var(--tc-primario);
+}
+
+/* Selector de perfil */
+.login-perfiles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--tc-radio); background: var(--tc-contenedor); border: 1px solid var(--tc-borde); }
+.login-perfiles button {
+  padding: 8px 12px; border: 1px solid transparent; border-radius: var(--tc-radio); background: transparent; cursor: pointer;
+  font: 500 12px/16px var(--tc-fuente); letter-spacing: .2px; color: var(--tc-texto-sec); transition: color 150ms ease-out, background 150ms ease-out;
+}
+.login-perfiles button:hover { color: var(--tc-texto); }
+.login-perfiles button[aria-selected='true'] { background: var(--tc-blanco); color: var(--tc-primario); border-color: var(--tc-borde); box-shadow: 0 1px 2px rgb(10 34 57 / .06); }
+
+.login-formulario { display: flex; flex-direction: column; gap: 16px; }
+.login-campo { display: flex; flex-direction: column; gap: 6px; }
+.login-campo .tc-etiqueta { color: var(--tc-texto); }
+.login-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.login-enlace { padding: 0; border: 0; background: none; cursor: pointer; font: 500 12px/16px var(--tc-fuente); letter-spacing: .2px; color: var(--tc-primario); }
+.login-enlace:hover { text-decoration: underline; }
+.login-control { position: relative; display: flex; align-items: center; }
+.login-control > svg { position: absolute; left: 12px; color: var(--tc-texto-sec); pointer-events: none; }
+.login-control .tc-campo { width: 100%; padding: 10px 12px 10px 40px; background: var(--tc-superficie-baja); }
+.login-control .login-clave { padding-right: 44px; }
+.login-ver {
+  position: absolute; right: 8px; display: grid; place-items: center; padding: 4px; cursor: pointer;
+  border: 0; border-radius: var(--tc-radio-sm); background: transparent; color: var(--tc-texto-sec);
+}
+.login-ver:hover { color: var(--tc-texto); }
+.login-mantener { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.login-mantener input { width: 16px; height: 16px; margin: 0; accent-color: var(--tc-primario); cursor: pointer; }
+.login-enviar { width: 100%; justify-content: center; padding: 10px 20px; font-size: 14px; }
+.login-aviso { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--tc-radio); background: var(--tc-terciario-cont); color: var(--tc-terciario-texto); font-size: 12px; line-height: 18px; }
+.login-aviso svg { flex-shrink: 0; margin-top: 1px; }
+.login-separador { display: flex; align-items: center; gap: 12px; }
+.login-separador::before, .login-separador::after { content: ''; flex: 1; height: 1px; background: var(--tc-borde); }
+.login-sso { width: 100%; justify-content: center; padding: 10px 16px; }
+.login-sso svg { color: var(--tc-primario); }
+.login-pagina button:focus-visible, .login-mantener input:focus-visible { outline: 2px solid var(--tc-primario); outline-offset: 2px; }
+.login-modulos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; color: var(--tc-texto); }
+
+@media (max-width: 599px) {
+  .login-pagina { justify-content: flex-start; padding-top: 24px; }
+  .login-tarjeta { padding: 24px 16px; gap: 20px; }
+}

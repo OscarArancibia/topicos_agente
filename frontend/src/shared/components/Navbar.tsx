@@ -1,59 +1,57 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/modules/autenticacion/hooks/useAuth';
+import { LogoNetFlow } from './LogoNetFlow';
+import '../styles/tema-claro.css';
+import '../styles/navbar.css';
+
+const ENLACES = [
+  { ruta: '/tickets', titulo: 'Tickets' },
+  { ruta: '/reportes', titulo: 'Reportes' },
+  { ruta: '/nlp', titulo: 'NLP' },
+  { ruta: '/logs', titulo: 'Logs' },
+  { ruta: '/agente', titulo: 'Agente' },
+];
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [abierto, cambiarAbierto] = useState(false);
 
-  const handleLogout = () => {
+  // Al navegar se cierra el menú móvil
+  useEffect(() => { cambiarAbierto(false); }, [pathname]);
+
+  const cerrarSesion = () => {
     logout();
     navigate('/login');
   };
 
   return (
-    <nav style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: '1rem 2rem',
-      backgroundColor: 'var(--bg-secondary)',
-      borderBottom: '1px solid var(--border)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-        <h2 style={{ fontSize: '1.25rem', color: 'var(--primary)' }}>Core App</h2>
-        {isAuthenticated && (
-          <div style={{ display: 'flex', gap: '1.5rem' }}>
-            <Link to="/tickets" style={{ color: 'var(--text-primary)' }}>Tickets</Link>
-            <Link to="/reportes" style={{ color: 'var(--text-primary)' }}>Reportes</Link>
-            <Link to="/nlp" style={{ color: 'var(--text-primary)' }}>NLP</Link>
-            <Link to="/logs" style={{ color: 'var(--text-primary)' }}>Logs</Link>
-            <Link to="/agente" style={{ color: 'var(--text-primary)' }}>Agente</Link>
-          </div>
-        )}
-      </div>
+    <header className={`tc-tokens barra-nav${abierto ? ' abierto' : ''}`}>
+      <Link to={isAuthenticated ? '/tickets' : '/login'} className="barra-nav-logo">
+        <LogoNetFlow />
+      </Link>
 
-      <div>
-        {isAuthenticated ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-              {user?.username} ({user?.role})
-            </span>
-            <button
-              onClick={handleLogout}
-              style={{ backgroundColor: 'var(--danger)', color: '#fff' }}
-            >
-              Cerrar Sesión
-            </button>
+      {isAuthenticated ? <>
+        <button type="button" className="barra-nav-menu" aria-expanded={abierto} aria-controls="barra-nav-panel"
+          aria-label={abierto ? 'Cerrar menú' : 'Abrir menú'} onClick={() => cambiarAbierto(v => !v)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            {abierto ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          </svg>
+        </button>
+        <div id="barra-nav-panel" className="barra-nav-panel">
+          <nav aria-label="Navegación principal" className="barra-nav-enlaces">
+            {ENLACES.map(e => <NavLink key={e.ruta} to={e.ruta} className={({ isActive }) => isActive ? 'activo' : undefined}>{e.titulo}</NavLink>)}
+          </nav>
+          <div className="barra-nav-usuario">
+            <span>{user?.username} ({user?.role})</span>
+            <button type="button" className="barra-nav-salir" onClick={cerrarSesion}>Cerrar Sesión</button>
           </div>
-        ) : (
-          <Link to="/login">
-            <button style={{ backgroundColor: 'var(--primary)', color: '#fff' }}>
-              Iniciar Sesión
-            </button>
-          </Link>
-        )}
-      </div>
-    </nav>
+        </div>
+      </> : pathname === '/login'
+        ? <span className="barra-nav-contexto">Mi Red · Operaciones</span>
+        : <Link to="/login" className="barra-nav-entrar">Iniciar Sesión</Link>}
+    </header>
   );
 };
